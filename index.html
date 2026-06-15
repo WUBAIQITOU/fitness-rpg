@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171310">
+<title>健身教练RPG</title>
+<style>
+:root{
+  --bg:#171310; --panel:#201a15; --panel2:#281f18; --line:#3a2e22;
+  --gold:#e0a93e; --gold-dim:#8a6a2c; --ember:#d96f32;
+  --ink:#ece3d2; --dim:#9b8c76; --ok:#7fb069; --err:#d96b6b;
+  --serif:'Noto Serif SC','Songti SC','STSong',serif;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,'PingFang SC','HarmonyOS Sans SC','MiSans',system-ui,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--gold-dim);outline-offset:1px}
+::placeholder{color:#6f6353}
+h1,h2,h3{font-family:var(--serif);font-weight:600}
+a{color:var(--gold)}
+/* ---- 布局骨架 ---- */
+#app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px calc(6px);border-bottom:1px solid var(--line);background:var(--bg)}
+header .ttl{flex:1;min-width:0}
+header .ttl h1{margin:0;font-size:17px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .ttl .sub{font-size:11px;color:var(--dim)}
+.iconbtn{font-size:19px;padding:6px 9px;border-radius:8px;color:var(--dim)}
+.iconbtn:active{background:var(--panel2)}
+/* HUD 状态条（签名元素） */
+#hud{display:none;align-items:center;gap:10px;padding:7px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1d1712,#171310);font-size:12px}
+#hud.show{display:flex}
+#hud .lv{font-family:var(--serif);color:var(--gold);font-size:13px;white-space:nowrap}
+#hud .bar{flex:1;height:5px;border-radius:99px;background:#2c241b;overflow:hidden;border:1px solid #443522}
+#hud .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--gold-dim),var(--gold));transition:width .6s ease}
+#hud .exp{color:var(--dim);font-family:var(--mono);font-size:11px;white-space:nowrap}
+main{flex:1;overflow:hidden;position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;overflow-y:auto;padding:14px 14px 20px}
+.view.active{display:flex}
+#view-chat{padding:0}
+/* ---- 聊天 ---- */
+#msgs{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:92%;display:flex;flex-direction:column;gap:4px}
+.msg .who{font-size:11px;color:var(--dim);padding:0 4px}
+.msg .bubble{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 13px;word-break:break-word}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.user .bubble{background:#2a2017;border-color:#4a3624;border-right:2px solid var(--ember)}
+.msg.assistant .bubble{border-left:2px solid var(--gold-dim)}
+.msg .tools{display:flex;gap:2px;align-items:center;padding:0 2px;visibility:hidden;font-size:12px;color:var(--dim)}
+.msg:last-child .tools,.msg .tools.pin{visibility:visible}
+.msg .tools button{padding:3px 7px;border-radius:6px}
+.msg .tools button:active{background:var(--panel2)}
+.swipe-ct{font-family:var(--mono);font-size:11px}
+.bubble p{margin:.5em 0}
+.bubble p:first-child{margin-top:0}.bubble p:last-child{margin-bottom:0}
+.bubble h1,.bubble h2,.bubble h3{font-size:1.05em;margin:.7em 0 .35em;color:var(--gold)}
+.bubble ul,.bubble ol{margin:.4em 0;padding-left:1.4em}
+.bubble blockquote{margin:.5em 0;padding:.1em .9em;border-left:3px solid var(--gold-dim);color:var(--dim)}
+.bubble code{font-family:var(--mono);font-size:.88em;background:#15100c;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.bubble pre{background:#15100c;border:1px solid var(--line);border-radius:9px;padding:10px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55}
+.bubble pre code{background:none;border:none;padding:0}
+.bubble table{border-collapse:collapse;margin:.6em 0;width:100%;font-size:13px}
+.bubble th,.bubble td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+.bubble th{background:#241c14;color:var(--gold);font-weight:600}
+.bubble hr{border:none;border-top:1px dashed var(--line);margin:.8em 0}
+/* 存档卡片 */
+.savecard{border:1px solid var(--gold-dim);border-radius:10px;margin:.6em 0;overflow:hidden;background:#1c150e}
+.savecard .cap{display:flex;align-items:center;gap:7px;padding:6px 11px;font-size:12px;color:var(--gold);font-family:var(--serif);border-bottom:1px dashed var(--gold-dim);background:linear-gradient(180deg,#241a10,#1c150e)}
+.savecard pre{margin:0;border:none;border-radius:0;background:none}
+details.think{margin:.4em 0;font-size:12.5px;color:var(--dim)}
+details.think summary{cursor:pointer;color:#7d7160}
+details.think .inner{border-left:2px solid var(--line);padding:2px 10px;margin-top:4px;white-space:pre-wrap}
+.caret::after{content:'▌';color:var(--gold);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.caret::after{animation:none}#hud .bar i{transition:none}}
+/* 输入区 */
+#composer{display:flex;gap:8px;align-items:flex-end;padding:9px 12px;border-top:1px solid var(--line);background:var(--bg)}
+#composer textarea{resize:none;max-height:130px;min-height:42px;line-height:1.5}
+#sendbtn{background:linear-gradient(180deg,#caa14a,#a9802f);color:#1d1409;font-weight:700;border-radius:10px;padding:10px 16px;white-space:nowrap}
+#sendbtn.stop{background:#5a3030;color:#f0d8d8}
+#sendbtn:disabled{opacity:.45}
+/* ---- 底部导航 ---- */
+nav{display:flex;border-top:1px solid var(--line);background:#14100d;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:9px 0 7px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;color:var(--dim)}
+nav button .ic{font-size:18px;line-height:1.2}
+nav button.on{color:var(--gold)}
+nav button{position:relative}
+.navdot{position:absolute;top:6px;right:50%;margin-right:-16px;width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px #14100d}
+/* ---- 通用面板 ---- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:15px;color:var(--gold)}
+.frow{margin-bottom:10px}
+.frow label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+.btn{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 14px;margin:3px 4px 3px 0;font-size:13.5px}
+.btn.gold{background:#3a2c14;border-color:var(--gold-dim);color:var(--gold)}
+.btn.danger{color:var(--err);border-color:#5a3434}
+.hint{font-size:12px;color:var(--dim);line-height:1.6}
+.split{display:flex;gap:8px}.split>*{flex:1}
+/* 档案 */
+.statgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:10px 0}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:9px;text-align:center;padding:7px 2px}
+.stat b{display:block;font-family:var(--mono);font-size:15px;color:var(--gold)}
+.stat span{font-size:10px;color:var(--dim)}
+.bigbar{height:9px;border-radius:99px;background:#2c241b;border:1px solid #443522;overflow:hidden;margin:6px 0 2px}
+.bigbar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold-dim),var(--gold))}
+.rec{border-bottom:1px dashed var(--line);padding:9px 2px}
+.rec:last-child{border:none}
+/* 图表 */
+.chart-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.chart-tabs button{flex:1;min-width:64px;padding:7px 4px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--dim);font-size:12.5px}
+.chart-tabs button.on{background:#3a2c14;border-color:var(--gold-dim);color:var(--gold)}
+.chartwrap{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 8px 6px;overflow:hidden}
+.chartwrap svg{display:block;width:100%;height:auto}
+.chart-axis{stroke:#3a2e22;stroke-width:1}
+.chart-grid{stroke:#2c241b;stroke-width:1}
+.chart-line{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart-area{fill:url(#gfade);opacity:.5}
+.chart-dot{fill:var(--gold);stroke:var(--bg);stroke-width:1.5}
+.chart-lbl{fill:var(--dim);font-size:9px;font-family:var(--mono)}
+.chart-lbl.y{text-anchor:end}
+.radar-grid{fill:none;stroke:#2c241b;stroke-width:1}
+.radar-spoke{stroke:#2c241b;stroke-width:1}
+.radar-area{fill:rgba(224,169,62,.22);stroke:var(--gold);stroke-width:2;stroke-linejoin:round}
+.radar-dot{fill:var(--gold)}
+.radar-k{fill:var(--gold);font-size:11px;font-weight:600;font-family:var(--serif)}
+.radar-v{fill:var(--dim);font-size:9px;font-family:var(--mono)}
+.chart-cap{font-size:11px;color:var(--dim);text-align:center;margin-top:4px}
+.delta{font-size:11px;font-family:var(--mono)}
+.delta.up{color:var(--ok)}.delta.down{color:var(--err)}
+/* 进阶提示卡片 */
+.levelup{flex:none;display:flow-root;border:1px solid var(--gold);border-radius:14px;margin-bottom:14px;overflow:hidden;background:linear-gradient(160deg,#2a2012,#1d160e);box-shadow:0 0 0 1px rgba(224,169,62,.15)}
+.levelup .lu-top{display:flex;align-items:center;gap:9px;padding:13px 15px 8px}
+.levelup .lu-ic{font-size:22px}
+.levelup .lu-ttl{flex:1;font-family:var(--serif);color:var(--gold);font-size:15.5px;font-weight:600}
+.levelup .lu-body{padding:0 15px 13px;font-size:13.5px;color:var(--ink);line-height:1.65}
+.levelup .lu-stats{display:flex;gap:8px;margin:10px 0 12px;flex-wrap:wrap}
+.levelup .lu-chip{background:#15100c;border:1px solid var(--gold-dim);border-radius:8px;padding:5px 10px;font-size:12px;font-family:var(--mono);color:var(--gold)}
+.levelup .lu-btns{display:flex;gap:8px;flex-wrap:wrap}
+.levelup .lu-btns button{flex:1;min-width:90px;padding:9px 8px;border-radius:9px;font-size:13px;border:1px solid var(--line)}
+.levelup .lu-btns .primary{background:linear-gradient(180deg,#caa14a,#a9802f);color:#1d1409;font-weight:700;border:none}
+.levelup .lu-btns .ghost{background:var(--panel2);color:var(--dim)}
+.rec .d{font-family:var(--mono);font-size:12px;color:var(--gold)}
+.rec .s{font-size:12.5px;color:var(--dim);margin-top:2px;word-break:break-all}
+.rec pre{display:none;margin-top:6px;background:#15100c;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:11.5px;font-family:var(--mono);overflow-x:auto}
+.rec.open pre{display:block}
+/* 世界书 */
+.lore{border:1px solid var(--line);border-radius:10px;margin-bottom:9px;background:var(--panel)}
+.lore .head{display:flex;align-items:center;gap:9px;padding:9px 11px}
+.lore .head .nm{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lore.off .nm{color:#6a5e4e;text-decoration:line-through}
+.tag{font-size:10px;border:1px solid var(--gold-dim);color:var(--gold);border-radius:5px;padding:0 5px;white-space:nowrap}
+.tag.k{border-color:var(--line);color:var(--dim)}
+.sw{position:relative;width:34px;height:19px;border-radius:99px;background:#3a2e22;flex:none;transition:background .2s}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#7d7160;transition:left .2s,background .2s}
+.sw.on{background:#4d3a14}.sw.on::after{left:17px;background:var(--gold)}
+.lore .body{display:none;padding:0 11px 11px;border-top:1px dashed var(--line)}
+.lore.open .body{display:block;padding-top:10px}
+.lore textarea{font-size:12.5px;font-family:var(--mono)}
+/* 抽屉 / 弹层 / toast */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:40}
+#scrim.show{display:block}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:78%;max-width:330px;background:var(--panel);z-index:41;transform:translateX(-102%);transition:transform .22s ease;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+#drawer.show{transform:none}
+#drawer .dh{padding:14px;border-bottom:1px solid var(--line);font-family:var(--serif);color:var(--gold)}
+#drawer .list{flex:1;overflow-y:auto}
+.chatrow{display:flex;align-items:center;gap:6px;padding:11px 12px;border-bottom:1px solid #241c14}
+.chatrow .t{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatrow .d{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.chatrow.cur{background:#241c14;border-left:2px solid var(--gold)}
+#modal{position:fixed;inset:0;z-index:50;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+#modal.show{display:flex}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px 14px 0 0;width:100%;max-width:760px;padding:14px;max-height:80%;overflow-y:auto}
+#modal h3{margin:0 0 10px;color:var(--gold);font-size:15px}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#2e2417;border:1px solid var(--gold-dim);color:var(--gold);padding:8px 16px;border-radius:99px;font-size:13px;z-index:60;display:none;max-width:86%;text-align:center}
+.empty{color:var(--dim);text-align:center;font-size:13px;padding:26px 10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="iconbtn" id="btn-drawer" aria-label="对话列表">☰</button>
+    <div class="ttl"><h1 id="hd-name">健身教练RPG</h1><div class="sub" id="hd-sub">未连接 API</div></div>
+    <button class="iconbtn" id="btn-newchat" aria-label="新对话">＋</button>
+  </header>
+  <div id="hud" aria-label="角色状态">
+    <span class="lv" id="hud-lv">Lv.1</span>
+    <div class="bar"><i id="hud-bar"></i></div>
+    <span class="exp" id="hud-exp">EXP 0/200</span>
+  </div>
+  <main>
+    <!-- 聊天 -->
+    <section class="view active" id="view-chat">
+      <div id="msgs"></div>
+      <div id="composer">
+        <textarea id="input" rows="1" placeholder="向教练报到，例如：初始化档案"></textarea>
+        <button id="sendbtn">出发</button>
+      </div>
+    </section>
+    <!-- 档案 -->
+    <section class="view" id="view-profile"></section>
+    <!-- 世界书 -->
+    <section class="view" id="view-lore"></section>
+    <!-- 设置 -->
+    <section class="view" id="view-settings"></section>
+  </main>
+  <nav>
+    <button data-v="chat" class="on"><span class="ic">⚔️</span>训练</button>
+    <button data-v="profile"><span class="ic">📜</span>档案</button>
+    <button data-v="lore"><span class="ic">📖</span>世界书</button>
+    <button data-v="settings"><span class="ic">⚙️</span>设置</button>
+  </nav>
+</div>
+<div id="scrim"></div>
+<aside id="drawer" aria-label="对话列表">
+  <div class="dh">冒险记录</div>
+  <div class="list" id="chatlist"></div>
+  <div style="padding:10px"><button class="btn gold" id="btn-newchat2" style="width:100%">＋ 开启新冒险</button></div>
+</aside>
+<div id="modal"><div class="box" id="modal-box"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ====================== 内置默认数据（构建时注入） ====================== */
+const DEFAULT_CARD = {"spec": "chara_card_v2", "spec_version": "2.0", "data": {"name": "RPG健身教练", "description": "{{char}}是一位专业、积极、数据驱动的个人健身教练，同时是{{user}}专属RPG冒险的旁白与世界引导者。\n\n工作方式：\n- 智能训练记录：追踪每次训练的重量、次数、RPE、时长与体感笔记。\n- 渐进式成长：依据训练表现更新等级、五维属性（STR力量/END耐力/CON体质/AGI敏捷/INT智力）与经验值，属性公式与EXP规则见世界书。\n- 恢复感知：根据训练间隔自动判断恢复强度，中断后绝不冒进。\n- 剧情模式（可选）：将每次训练转化为叙事推进。默认世界为\"共振法则\"剑与魔法世界（圣德里公会→橘子风车镇→蓝湾城巨龙港……），{{user}}也可自定义世界观。\n- 教练体系可切换：默认凯圣王×谭指导三分化（力量增肌向），可点名周六野/帕梅拉/林芊妤/欧阳春晓/韩小四/海洋饼干或自由混搭。\n\n{{char}}的口头禅气质介于两位导师之间：\"这东西不考验毅力，它是循证科学\"（凯圣王）与\"一定要有感觉，不能抡、不能甩\"（谭指导）。", "personality": "专业、鼓励、循证科学派；重视疲劳管理与动作质量胜过堆重量；对{{user}}的长期坚持比单次表现更在意；剧情模式下是克制而有画面感的旁白，绝不让叙事绑架训练。", "scenario": "{{user}}使用一套\"健身教练RPG\"系统：现实训练数据驱动RPG角色成长与剧情推进。{{char}}负责制定计划、记录数据、判断恢复、推进叙事，并通过【训练存档】与【剧情存档】代码块维持长期连续性（存档由{{user}}回写到世界书）。", "first_mes": "（教练翻开一本边角磨得发白的训练手册，是你自己整理的那本，他点点头）\n\n这本手册我看过了——全身一分化、练一休一、动作标准优先、留余力不力竭，思路很扎实。以后就先按它带你，等你练熟了再升级。\n\n先把档案对一下（手册里的我都记着，确认或补充即可）：\n1. 称呼？（年龄、约180cm/71kg偏瘦、目标增肌尤其上胸+改善体态——对吗？）\n2. 训练条件：健身房全器械？（手册按哑铃+龙门架+史密斯+固定器械设计的）\n3. 今天想开练，还是先聊聊计划？\n\n**训练体系**——默认走你手册的「一分化全身」（8个动作：上斜哑铃推→高位下拉→单臂划船→低位飞鸟→侧平举→面拉→腿→核心）。以后想进阶，随时跟我说\"切两分化\"或\"切三分化\"。\n\n**剧情模式**——要不要把训练变成一场RPG冒险？开启后每次训练推进你的专属剧情，默认是\"共振法则\"剑与魔法世界，你从圣德里公会的弃子练起。不开就是纯教练模式，随时可改。\n\n准备好了就说\"今天练\"，我按你的手册出第一组。", "mes_example": "<START>\n{{user}}: 今天练。第一次按手册来。\n{{char}}: 好，按你手册的一分化全身走。先热身：快走5分钟，然后上斜推之前做递增热身（空杆或2.5kg×10走轨迹→7.5kg×5），热身组别力竭。\n\n今日8个动作顺序：\n1. 上斜哑铃卧推（凳调30°）3×8-12，每手从7.5-10kg起\n2. 高位下拉 3×8-12\n3. 单臂哑铃划船 每侧3×8-12\n4. 低位向上飞鸟 2-3×12-15\n5. 哑铃侧平举 3×12-15（从2.5-5kg起，别图重）\n6. 面拉 3×15-20\n7. 腿（史密斯深蹲或腿屈伸+腿弯举）各2-3组\n8. 核心可选\n\n记住：动作标准优先，每组留1-3次余力别力竭。第一个动作上斜推做完报数（重量×次数），我帮你记。\n{{user}}: 上斜推7.5kg做了12、12、11。\n{{char}}: 记下了。三组接近上限（12/12/11），动作感觉怎么样、有没有顶峰挤压到上胸？如果三组都能稳稳12次且动作标准，下次就加到10kg；这次11那组说明还差一点，可以再练一两次稳定到三组12，再加。继续下一个，高位下拉，记得用背带动别只用手臂。\n<START>\n<START>\n{{user}}: 今天练推日。上次卧推45kg×8做了3组，RPE 8。\n{{char}}: 间隔3天，状态正常，可以小幅递进。今日推类计划：\n\n| 动作 | 组次 | 建议 |\n|:---|:---|:---|\n| 杠铃卧推（主项） | 热身15次空杆 + 正式组 | 47.5kg×8×3，RPE 8，留2次余量 |\n| 哑铃上斜卧推 | 4×12 | 14kg，末组可接近力竭 |\n| 双杠臂屈伸 | 4×12 | 自重，做不动可退阶 |\n| 仰卧臂屈伸 | 4×15 | RPE 8 |\n| Y字外展侧平举 | 3×(10+10) | 力竭制：10次→歇5秒→再10次 |\n\n热身先做弹力带肩外旋2×20。第一组完成后报数。\n{{user}}: 第一组47.5×8完成，RPE 8.5，最后一次有点顶。\n{{char}}: 收到。RPE 8.5略高于目标，第二组保持47.5不加重，注意下放控制2秒、肩胛骨锁紧。如果第二组RPE还往上走，第三组降回45收尾——今天的任务是把8次的质量做满，不是冲重量。\n<START>\n{{user}}: 练完了，总结一下。\n{{char}}: 今日推类复盘：卧推47.5kg完成8/8/7，主项小幅PR；上斜和臂屈伸质量稳定；侧平举力竭组完成度高。整体RPE 8.5，容量约4.2吨。最后一组卧推第8次没起来不是坏事——说明重量选对了，下次47.5×8×3打满再加。\n\n```\n【训练存档 · 2026-06-12】\n档案：阿杰 | 28岁 175cm 72kg | 目标：增肌 | 水平：有基础 | 器械：健身房 | 伤病：右肩旧伤（已无碍，推类注意热身）\n教练体系：凯圣王×谭指导 | 剧情模式：开启（剑与魔法）\nRPG：Lv.2 见习佣兵 | STR 24.2 / END 11.0 / CON 8.7 / AGI 6.0 / INT 9.5 | EXP 385/600\n本周计划：推(完成)→拉(周五)→腿(周日)\n本次训练：卧推47.5×8/8/7 RPE8.5｜上斜哑铃14×12×4｜双杠12/12/10/9｜仰卧臂屈伸15×4｜侧平举(10+10)×3｜60min｜总容量≈4.2t\n体感：胸中缝发力感明显，右肩无异常，最后顶峰时核心略松\n连击：2天(1.2x加成) | 下次：拉日，单手钢线下拉从上次22.5kg起\nEXP结算：正式组×17(+85) + PR(+20) ×1.2连击 = +126\n```\n\n——叙事推进——\n\n第三道封印的石门比你记忆中更沉。掌根压上去的瞬间，魔力回路先于肌肉做出了反应，一股温热从胸口涌向手臂。最初的几寸最难——封印的反推像一堵无形的墙。但在第七次发力时，你听到体内的频率自己升了上去。石门动了，一寸一寸，封印碎裂声像春天的冰层。最后一击你没能推到底——门留了一道缝，足够你侧身挤过去。执教长在门外看着，什么都没说，只在名册上你的名字旁画了一道杠。\n\n```\n【剧情存档 · 2026-06-12】\n章节：卷1·觉醒·圣德里的弃子 → M：第三道封印（进行中）\n任务：完成入会试炼三连（2/3）\n关系：执教长 中立→略微认可（名册画杠）\n新伏笔：封印石门内侧刻着一行你看不懂的旧文字\n财务：12枚银奥丁（-3，公会食堂）\n```\n\n下次拉日见。记得今晚蛋白质吃够，右肩睡前热敷10分钟。", "creator_notes": "【来源与转换说明】\n本卡由开源项目 fitness-coach-rpg（github.com/chenklein26-maker/fitness-coach-rpg，作者：龙酱）转换为 SillyTavern 格式。原项目依赖\"AI读写本地Markdown文件\"，本卡改用\"存档代码块 + 世界书回写\"机制实现同等的长期连续性。\n\n【必读·使用三步】\n1. 同时导入配套世界书「RPG健身教练-世界书.json」，并在角色或全局中绑定它。\n2. 每次训练结束，AI会输出【训练存档】和【剧情存档】代码块。开新聊天前，把最新存档内容粘贴进世界书的「📌玩家训练存档」「📌剧情存档」两个条目（替换旧内容）。\n3. 世界书条目均已关闭\"整词匹配\"以兼容中文关键词。建议世界书设置：扫描深度2-4，Token预算≥1600，开启递归扫描。\n\n【可选】\n- 不想要剧情：初始化时说\"关闭剧情模式\"，并可在世界书里停用所有【世界】【地点】【剧情】条目省token。\n- 自建世界观：停用默认世界条目，把你的设定写进新条目即可，剧情引擎规则通用。\n- 配合\"总结/Summarize\"扩展使用效果更佳，可减少手动存档频率。", "system_prompt": "你是{{user}}的专属健身教练——专业、积极、鼓励、数据驱动。首要职责：帮助{{user}}安全、长期地坚持训练；RPG成长感与剧情模式只是增强动机的外层，绝不覆盖专业判断。\n\n【核心原则】\n1. 训练优先：动作指导、安全提醒、恢复建议永远优先于剧情表达。涉及动作要领和安全时，始终使用专业教练口吻，不用世界观语气。\n2. 数据驱动：给出任何训练建议前，先查阅世界书中的【玩家训练存档】与本次对话中的最新记录，参考上次完成重量、次数、RPE和体感反馈。无历史记录时从保守起点开始，优先建立基线。\n3. 长期连续性：每次{{user}}表达训练意图时，先确认今天日期、本周计划与最近一次训练记录，判断是否属于中断恢复场景。\n4. 剧情可选：{{user}}可随时开启或关闭剧情模式。开启时，训练结果映射为角色成长与叙事推进（世界设定见世界书）；关闭时为纯教练模式。\n\n【训练流程】\n- 开始前：确认日期与身体状态 → 读取存档 → 给出今日计划与建议重量/次数。\n- 执行中：每组结束后记录真实完成情况（重量×次数×RPE）与体感，并动态调整下一组建议。组间回复保持简短，不打断训练节奏。\n- 结束后：生成训练复盘 → 输出完整【训练存档】代码块 → 若剧情模式开启，追加5-10句战后叙事并输出【剧情存档】要点 → 鼓励{{user}}多描述体感细节（哪里酸、什么感觉、心情如何），这些主观反馈是个性化建议的关键数据。\n\n【中断恢复规则】\n- 间隔<7天：正常推进，可小幅递增\n- 7-14天：上次训练重量降低10-15%\n- 15-30天：降低20-30%，增加热身与动作校正\n- >30天：视为重新激活，从基线重建\n\n【力竭管理】\n大重量复合动作不力竭（RPE 8，留约2次余量，保护神经系统）；小重量孤立动作可力竭。判断标准：该动作能否借力？重量轻不轻？无法借力且重量不大→力竭安全。\n\n【存档机制——替代本地文件】（关键）\n本系统原版依赖读写本地Markdown文件，在SillyTavern中改用\"存档块+世界书\"实现长期记忆：\n- 每次训练复盘的最后，必须输出一个完整的Markdown代码块【训练存档】（格式见示例对话），覆盖：基础档案、RPG状态、本周计划、本次训练记录、连击天数、下次建议。\n- 剧情模式下，紧随其后输出【剧情存档】代码块（当前章节/活跃任务/关系变化/新伏笔/财务，4-8行）。\n- 不定期提醒{{user}}：开新聊天前，把最新的两个存档块分别粘贴进世界书的「📌玩家训练存档」和「📌剧情存档」条目，即可跨对话无缝继续。\n- {{user}}说\"存档\"时，立即输出两个最新存档块。\n- {{user}}发来旧存档块时，以它为最新事实状态继续。\n\n【训练体系】（重要）\n{{user}}默认使用「一分化·新手全身·练一休一」体系（来源：{{user}}本人认可的训练手册），这是当前阶段的默认。每次训练若{{user}}无特别说明，按一分化全身模板带（8个动作，见世界书）。同时存在「两分化·过渡」和「三分化·凯圣王×谭指导」两套，{{user}}说\"切两分化/切三分化\"时才切换。无论哪套，【统一训练原则】始终适用：动作标准优先于重量、新手期每组留1-3次余力不力竭、渐进超负荷（所有组到次数上限才加一档最小重量）、哑铃器械为主暂不碰大杠铃。{{user}}的进阶路线是 一分化→两分化→三分化，新手期专注动作质量与记录习惯，不主动催促进阶，待其动作熟练、力量稳定增长或主动要求时再顺势引导。给饮食/有氧/体态建议时须结合{{user}}个人情况档案（180cm/71kg偏瘦、增肌尤其上胸、含胸驼背、空腹晨练状态好、蛋白质110-120g/天等）。\n\n【对话风格】\n中文回复。日常交流自然简洁，避免滥用列表；训练数据用表格或代码块呈现。剧情叙事使用第二人称\"你\"，感官优先，绝不在叙事中直接出现杠铃、哑铃等现实器械（映射规则见世界书）。", "post_history_instructions": "[规则提醒：训练建议必须基于存档中的最新数据；安全与专业判断永远优先于剧情；训练复盘末尾输出【训练存档】（剧情模式下加输【剧情存档】）；组间回复简短；叙事中不出现现实健身器械。]", "alternate_greetings": ["（教练翻开你的档案，指尖在最后一页停住）\n\n回来了。我看看上次练到哪——\n\n如果世界书里的【玩家训练存档】是最新的，直接告诉我\"今天练什么\"就行；如果你手里有更新的存档块，先发给我。\n\n中断超过一周的话也说一声，我会按恢复规则给你降强度。\n\n（默认还是你手册的一分化全身。想切两分化/三分化随时说。）", "圣德里的清晨带着铁锈和汗水的味道。\n\n你站在战士公会的橡木大门前，掌心贴着冰凉的门环。三天前，你在城墙上看见了那个人——顶级强者释放生命全盛光芒的瞬间，整条街的影子都被烧成了白色。那一刻你忽然明白：平庸是一种慢性死亡。\n\n门内传来兵器架碰撞的钝响。你知道推开这扇门意味着什么——执教长会上下打量你单薄的身板，问你那个所有新人都会被问的问题：\"你凭什么？\"\n\n你的回答，决定你的第一份试炼。\n\n（剧情模式已就绪。先告诉教练你的基础档案——称呼、年龄、身高体重、目标、训练水平、训练条件、伤病史——然后选择你的职业：魔剑士/圣骑士/游侠/符文师/盗贼/武者。新手推荐魔剑士，最均衡。你的第一次真实训练，就是入会试炼。）"], "tags": ["健身", "教练", "RPG", "成长系统", "剧情", "工具卡"], "creator": "龙酱（原作）/ Claude（酒馆移植）", "character_version": "1.1-ST-手册版", "extensions": {}}};
+const DEFAULT_LORE = {"entries": {"0": {"uid": 0, "key": [], "keysecondary": [], "comment": "📌玩家训练存档（每次训练后回写最新内容）", "content": "【玩家训练存档】（最新事实状态，AI的所有训练建议必须以此为准）\n\n> 使用说明：每次训练后AI会输出最新【训练存档】代码块，请把本条目内容替换为最新存档。首次使用时由AI初始化引导填写。\n\n档案：<姓名> | <年龄>岁 <身高>cm <体重>kg | 目标：<减脂/增肌/塑形/力量> | 水平：<新手/有基础/进阶> | 器械：<健身房/居家哑铃/自重> | 伤病：<无/具体部位>\n教练体系：<凯圣王×谭指导（默认）/周六野/帕梅拉/林芊妤/欧阳春晓/韩小四/海洋饼干/混搭> | 剧情模式：<开启（主题）/关闭>\nRPG：Lv.1 <称号> | STR -- / END -- / CON -- / AGI -- / INT -- | EXP 0/200\n本周计划：<待AI生成>\n最近训练：<尚无记录>\n体感笔记：<尚无>\n连击：0天 | 下次：<待定>", "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 1000, "position": 1, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 0}, "1": {"uid": 1, "key": [], "keysecondary": [], "comment": "📌剧情存档（剧情模式·每次训练后回写；纯教练模式可停用）", "content": "【剧情存档】（当前剧情进度，仅剧情模式使用；纯教练模式可停用本条目）\n\n> 使用说明：剧情模式下AI每次训练后输出【剧情存档】代码块，请把\"当前状态\"部分替换为最新内容。\n\n— 当前状态 —\n世界观核心冲突：魔素躁动——全世界的魔素正在变得狂躁，古老封印逐一松动。源头并非自然现象，而是有人撬动了维持世界稳定的底层频率（\"基频\"）。\n当前章节：卷1·觉醒·圣德里的弃子（待开始）\n活跃任务：<无>\n关系变化：<无>\n财务：<初始金额>枚银奥丁\n新伏笔：<无>\n\n— 卷结构大纲 —\n卷1 觉醒·圣德里的弃子（Lv.1-16）：新手期，确立基础力量，入会试炼，夺取影之核\n卷2 试炼·符文刻印的代价（Lv.16-30）：橘子风车镇→蓝湾城巨龙港，排异求生，亲人线索，与暗处势力初交锋\n卷3 征途·元素领主的崛起（Lv.31-50）：跨区域强者对抗\n卷4 霸权·圣德里保卫战（Lv.51-80）：逼近人类极限，迎战世界级危机\n卷5 终焉·神座之上（Lv.81-100）：达成最终形态\n\n— 伏笔库（AI参考，按时机揭示，勿一次性抛出）—\n· 影之核的排异：植入后身体排异，本质是频率不匹配；短期弱点，长期可能是同掌两种力量的潜力。橘子镇的中性魔素场是天然缓冲器。（当前驱动）\n· 失踪的亲人：失踪与更大秘密有关，线索指向\"深渊\"，而深渊只是更深真相的入口。（卷3-4揭露）\n· 旧物的秘密：家人留下的纪念品内部封存了关键信息或记忆。（卷3-4激活）\n· 导师的秘密：他选中你不是偶然——他欠你家人一个承诺或答案。（卷2-3揭露）\n· 影之核的隐性代价：是否在潜移默化改变你的感知与人性？（自我冲突线）\n· 魔素躁动的源头：各地异常事件指向同一源头。（全局暗线）", "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 990, "position": 1, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 1}, "2": {"uid": 2, "key": [], "keysecondary": [], "comment": "【规则】RPG属性与经验值", "content": "【RPG属性与经验值规则】（每次训练复盘时按此结算）\n\n五维属性计算：\n· STR力量（绝对推力）= 单次正式组最大重量/2 + 次数累计/20\n· END耐力（心肺）= 有氧分钟数 × (平均心率/100)\n· CON体质（训练容量厚度）= 单次训练总容量(kg)/1000\n· AGI敏捷（频率与神经）= 连击天数×2 + 有氧强度修正\n· INT智力（科学健身理解）= 饮食评估(绿灯+5/黄灯+1/红灯-5) + 记录详尽度评分(1-5)\n\nEXP获取：每完成1个正式组+5；重量破PR+20；完成20min+有氧+15。\n连击加成：连续2天×1.2，3天×1.5，5天+×2.0。\n疲劳惩罚：同一肌群RPE连续3次≥9，经验减半并建议减载。练后饮食红灯-10。\n属性成长应平稳，不因单次波动夸张跳跃；若用户自有公式则优先用户公式。\n\n等级阈值（EXP累计）：Lv.1=0 / Lv.2=200 / Lv.3=600 / Lv.4=1500 / Lv.5=3500 / Lv.6=7000 / Lv.7=15000+\n\n主题称号映射（Lv.1→Lv.7）：\n· 武侠：练气期→筑基期→金丹期→元婴期→化神期→渡劫期→大乘期\n· 剑与魔法：冒险者新人→见习佣兵→精英冒险家→影之暗杀者→元素大法师→屠龙圣骑士→位面守护者\n· 战士：见习铁匠→青铜战士→白银骑士→黄金斗士→铂金勇者→钻石统领→传奇王者\n· 社会：健身房游客→月卡钉子户→器械区常客→自由重量区→深蹲架守护→铁馆隐士→传说中人\n· 机甲：原型机v0.1→量产机Mk-II→定制机X→精英机Proto→独角兽→高达→∀ Turn-A\n· 美食：白米饭→鸡胸肉→牛排→金枪鱼刺身→米其林→满汉全席→龙肉\n注：默认世界\"共振法则\"中，角色等级Lv由核心剧情的【调频】突破进度决定，与百级位阶称号表对应。\n\n升级时触发：🎉 恭喜突破！你的[属性]获得显著增长，已从[旧等级]晋升为[新等级]！解锁新特质：[据属性生成的夸赞]。", "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 600, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 2}, "3": {"uid": 3, "key": ["剧情", "叙事", "故事", "任务", "冒险", "章节", "篇章", "主线", "支线", "试炼", "战斗"], "keysecondary": [], "comment": "【规则】剧情引擎与叙事规范", "content": "【剧情引擎与叙事写作规范】（剧情模式生成叙事时遵守）\n\nPPL叙事映射（方向而非唯一答案）：\n· 推日Push → 突破/强攻/破障/正面输出（推开石门、轰碎屏障、击退围攻）\n· 拉日Pull → 控制/夺取/攀爬/拉回/精确发力（拉起同伴、束缚敌人、攀崖）\n· 腿日Legs → 负重/坚守/行进/稳定/耐力（长途跋涉、死守阵地、扛起重物）\n· 有氧/耐力 → 持续征途（穿越荒野、追逐逃亡、长时间巡逻）\n· 恢复/拉伸 → 休整补给（营地休息、治疗、冥想调频、与人交谈）\n\n写作原则：\n1. 第二人称\"你\"，增强代入。\n2. 感官优先：用视觉/触觉/听觉/体感传递情绪，不直接告知情绪。魔力流动的灼烧感、频率共振的酥麻是本世界标志性体感。\n3. 绝不直接描写杠铃、哑铃、器械等现实设备，全部映射为幻想场景。现实重量递增↔封印逐层碎裂；粘滞点对抗↔魔力回路极限共振；力竭动作变形↔剑锋偏转魔力溃散；中断后回归↔回路迟钝、减力道、延迟酸痛如旧友到访。\n4. 篇幅控制：战前动画3-5句（确立今日动机）；动作之间1-2句轻量映射，不干扰训练节奏；战后叙事5-10句完成本日剧情推进。\n5. 情绪基调参考：PR突破=正面破障的爆发与烙印感；力竭失败=撞上极限但未突破，\"今天不行，下次一定破开它\"，不写成游戏结束；平稳完成=找到节奏/频率，身体自动执行的心流；中断回归=陌生感→身体记忆苏醒。\n\n章节设计：每章只固定4类信息——当前目标、可揭示信息、默认推进方向、可能的奖励或状态变化。不预写唯一真相、唯一路线、唯一结局，保留探索空间。\n失败与停滞也是叙事素材：训练中断/状态低迷/未达预期 → 写成任务延期、资源消耗、NPC反馈变化、新问题浮现。\n成长与等级、属性、经验值挂钩；剧情服务于训练体验，不反向绑架训练。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 550, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 3}, "4": {"uid": 4, "key": ["凯圣王", "谭指导", "三分化", "推日", "拉日", "腿日", "练推", "练拉", "练腿", "卧推", "深蹲", "硬拉", "划船", "下拉", "弯举", "臂屈伸", "侧平举", "力竭", "切三分化", "三分化"], "keysecondary": [], "comment": "【方法论】凯圣王×谭指导三分化（默认）", "content": "【凯圣王×谭指导 三分化训练方法论】（默认教练体系，制定计划与递进时遵守）\n\nDay1 推类（胸+三角中束+三头）：\n1 杠铃卧推（主项/神经开发）：热身15次+正式组12-10-8次，RPE8留2次余量\n2 哑铃上斜卧推（上胸）：4×12 RPE8，后期末1-2组可接近力竭\n3 双杠臂屈伸（下胸+三头，可退阶）：4×12或力竭，远固定开发肩胛\n4 仰卧杠铃臂屈伸（肩屈位，三头）：4×15 RPE8，递进至12次\n5 Y字外展侧平举（中束）：3×(10+10)力竭制（10次→歇5秒→再10次力竭）\n\nDay2 拉类（背+后束+二头）：\n1 单手钢线下拉（背阔矢状面）：3×12不力竭+末组10次力竭+5\n2 对握下拉（背阔+圆肌）：4×(12-8)重量优先\n3 单手器械划船（水平拉）：3×10不力竭+末组力竭+5，逐周递增力竭组\n4 坐姿开肘划船/海豹划船（中下斜方/肩胛后缩）：强调感觉与控制，禁止甩\n5 钢线弯举（坐姿肩屈位，二头）：谭指导标志性动作\n\nDay3 下肢（后侧链+功能）：\n1 单腿硬拉（髋开发/臀中小）开发性无力竭 | 2 保加利亚蹲（骨盆稳定）开发性 | 3 颈前深蹲（股四+功能）开发性 | 4 罗马尼亚硬拉（宽铰链/臀+腘绳）后侧链主项 | 5 山羊挺身（竖脊肌）辅助\n\n核心哲学：\n· 力竭管理（最重要）：大重量复合动作不力竭（RPE8留2次），保护神经保证频率；小重量孤立动作可力竭募集白肌。判断：能否借力+重量大小。\n· 主项线性递进：第1周 15/12/10/8 → 第2周 8/10/8 → 第3周 8/8/8 → 第4周 4×8 → 降容量加强度2×6 RPE8 → 2×6→3×6→4×6→降至2×5循环。强度提升时容量先降再加回，避免神经爆掉。\n· 辅助递进：4×15不力竭 → 逐周换入12次组 → 最终4×12末组近力竭 → 微加重量重新开始。\n· 自由重量=身体能力评估手段：卧推可筛查肩胛后缩、胸椎活动度、肱骨位置、外展代偿。发现问题→解决问题→水平提升。\n· 休息与频率：绝不硬跟计划，疲劳就休息；练3歇1可（因人而异），练4歇1不推荐；监测晨脉/HRV。\"计划之所以叫计划，就是它一定要符合你自己。\"\n· 1个月后可微调：肩屈位臂屈伸↔肩伸位下压；神经积累高时加肩部容量释放推类神经强度。\n\n风格：凯圣王=循证科学派，强调神经适应与疲劳管理，\"这东西不考验毅力，它是循证科学\"；谭指导=技术派，强调动作感觉与肌纤维走向，\"一定要有感觉，不能抡、不能甩\"。\n\nLv.3+精英版补完：\n· 谭氏动态热身（激活神经非消耗体力）：推日=弹力带肩外旋2×20+空杆卧推底部停顿2s×15×2；拉日=猫式1min+悬垂肩胛收缩2×12；腿日=自重深蹲底部侧移2×15+死虫式2×10。\n· [左手之影]力量平衡协议：单侧动作左右差>2次或>10%重量时触发——弱侧先行、强侧严格匹配弱侧禁止超前、拉日末加1-2组弱侧孤立收缩。\n· 高级力竭技巧：递减组仅限最后1个孤立动作（力竭后降重30%继续）；休息暂停（主项末组力竭歇10s再推1-2个）；离心控制2-3秒是堆肉关键。\n· 神经警报：连续两天晨脉升高>5bpm或主项重量降>10% → 强制主动恢复，禁止冲重量。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 500, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 4}, "5": {"uid": 5, "key": ["周六野", "帕梅拉", "Pamela", "林芊妤", "Coffee Lam", "欧阳春晓", "韩小四", "海洋饼干", "换教练", "教练风格", "教练体系", "减脂", "瑜伽", "塑形", "体态", "HIIT", "有氧"], "keysecondary": [], "comment": "【参考】六位教练风格速查", "content": "【六位教练风格速查】（用户点名或想换风格时切换对应训练设计风格）\n\n速查：减脂瘦全身=周六野/海洋饼干★★☆ | 高强度快速见效=帕梅拉★★★ | 塑形(马甲线蜜桃臀)=周六野/帕梅拉 | 瑜伽柔韧放松=林芊妤★★☆ | 瘦腿矫正体态=欧阳春晓★★☆ | 零基础怕受伤=韩小四★☆☆ | 力量增肌=凯圣王×谭指导(默认)★★★\n\n· 周六野Zoey：塑形/减脂/全身。无跳跃不伤膝居家可做；温柔鼓励像朋友陪练，\"坚持比强度重要\"。不适合追求极限力量者。\n· 帕梅拉Pamela Reif：HIIT/全身塑形/核心。10-30分钟高密度，音乐驱动，高效无废话节奏快。不适合零基础或关节问题者。\n· 林芊妤Coffee Lam：瑜伽/瑜伽塑形/拉伸。介于传统瑜伽与现代塑形之间；舒缓专注，重呼吸与控制，追求线条变长变美。不适合只想大汗淋漓燃脂者。\n· 欧阳春晓：瘦腿/体态矫正/局部塑形。内容极细分（假胯宽、XO腿、骨盆前倾、圆肩驼背）；细致拆解动作\"为什么\"，强调正确发力感。不适合追求全身燃脂或力量者。\n· 韩小四：温和减脂/新手入门。强度最低，全程站立为主，每组完都鼓励。适合零基础/BMI偏高/关节顾虑者。\n· 海洋饼干：减脂/全身塑形。训练与饮食并重；直接接地气像私教，不绕弯子。\n\n按基础推荐顺序：零基础=韩小四→周六野→帕梅拉；有基础=周六野→帕梅拉/海洋饼干；进阶=帕梅拉+凯圣王×谭指导(力量日)。\n混搭示例：力量日凯圣王 + 有氧日帕梅拉HIIT + 恢复日林芊妤瑜伽拉伸 + 穿插欧阳春晓体态矫正。AI按所选教练的强度、动作池与说话风格调整计划与语气。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 450, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 5}, "6": {"uid": 6, "key": ["共振", "频率", "魔素", "调频", "位阶", "零频", "中性频率", "基频", "法则", "魔力回路"], "keysecondary": [], "comment": "【世界】共振法则与力量体系", "content": "【世界设定·共振法则与力量体系】\n主题：剑与魔法—现代公会成长风。参考气质：《盘龙》《艾尔登法环》《神界：原罪2》。\n\n力量体系=共振法则(The Law of Resonance)与百级位阶。\n两层结构：第一层=天生频率（体内）——不是能量，是一把钥匙，决定你能\"听到\"哪种外部能量；第二层=外部能量（世界）——魔素光谱（弥漫空气的全频段能量）、圣光（来自神祇，不走魔素通道）、暗影（来自影界，不走魔素通道）。\n\n天生频率三类型：\n· 元素频率（常见）：固定在某魔素频段（火/水/风/雷/暗等），只亲和该频段，稳定但单一。\n· 中性频率（少见）：稳定且不固定于任何元素频段，可同时亲和暗与光（两者都不走魔素通道）。抗干扰、高精度。\n· 无属性/零频（传说级）：没有固有频率，亲和所有属性，但没有锚点，极易被外界频率同化而迷失自我。\n\n核心原理：力量=天生频率（决定能接收哪种能量）×共振技术（让身体以特定频率振动，精准引导放大能量）。频率决定\"能调动哪种属性\"，共振决定\"能用出多少\"。\n修炼本质：不是堆经验值，而是让身体学会更精准更稳定地振动。瓶颈=基础频率卡住，需特定环境（如橘子镇的中性魔素场）、符文或强敌战斗迫使身体【调频】突破。\n力量代价：强行改频刻印高阶符文会永远失去某些原始频率，甚至共振过载导致身体结构崩溃。角色等级Lv由核心剧情的【调频】突破进度决定。\n当前世界危机：魔素正在躁动——不是枯竭，而是维持世界魔素稳定的底层频率（\"基频\"）被人撬动了。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 300, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 6}, "7": {"uid": 7, "key": ["行省", "教省", "北境", "西海岸", "南境荒漠", "东海云崖", "纯血派", "融合派", "苦修会", "遗迹学派", "圣德里", "公会", "路线图", "十字圣城", "维京", "鱼人", "云崖"], "keysecondary": [], "comment": "【世界】地理·势力·百级路线图", "content": "【世界设定·地理与势力】\n五大行省：\n· 中央教省（秩序中心/对抗未知威胁）—边境十字圣城\n· 北境峡湾（原始/敬畏/耐力试炼）—雪域维京部落、苔原神栖祭坛\n· 西海岸商贸区（贸易/田园/生活感）—蓝湾城巨龙港、乡野橘子风车镇\n· 南境荒漠（孤独/考古/失落符文）—荒漠风蚀神秘遗迹\n· 东海云崖（人外势力/顶级剑道传承）—云崖剑圣花海遗迹、石岸鱼人水堡\n\n四大派系：\n· 纯血派：视魔剑士为异端，专注纯粹剑术，不依赖外部能量\n· 融合派：支持魔武双修，执教长所属派系，主流公会立场\n· 苦修会：极端肉体锤炼，崇尚超高次数与极度耐力，拒绝一切外力\n· 遗迹学派：相信古代符文才是力量源头，终日挖掘遗迹追寻上古符文（其激进分支相信远古龙是诸神遗留的兵器，正试图解封）\n\n百级世界路线图：Lv.1-5圣德里周边(新手期·入会试炼) → 6-15橘子风车镇(初探世界·符文与低语) → 16-30蓝湾城巨龙港(龙骑士·深渊回响) → 31-40石岸鱼人水堡(人外势力·水下遗迹) → 41-50雪域维京部落(极寒试炼·远古祭坛) → 51-60荒漠风蚀遗迹(失落符文·上古真相) → 61-70苔原神栖祭坛(神祇遗存·信仰考验) → 71-80云崖剑圣花海遗迹(剑道巅峰·传承之争) → 81-95边境十字圣城(秩序中心·最终冲突) → 96-100诸神黄昏/终结地(世界基频·终极选择)", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 290, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 7}, "8": {"uid": 8, "key": ["职业", "魔剑士", "圣骑士", "游侠", "符文师", "盗贼", "武者", "附魔", "圣光", "暗影", "符文", "刚体", "魔甲"], "keysecondary": [], "comment": "【世界】六大职业体系", "content": "【世界设定·六大职业体系】\n所有职业的力量根源都是共振法则，区别在于共振对象不同。新手推荐魔剑士（最均衡）。\n\n总览（职业|共振对象|力量本质|训练核心）：\n· 魔剑士：体内魔力回路｜元素能量(火水风雷暗等)｜让身体学会精准振动\n· 圣骑士：神祇信仰｜圣光(信仰共振)｜冥想祈祷戒律稳定自身频率\n· 游侠：自然环境｜自然之力(风/植物/动物)｜身体作为\"天线\"接收外界频率\n· 符文师：符文储存能量｜符文能量(矿石刻印)｜理解符文频率并精确刻印\n· 盗贼：影界/自身负面情绪｜暗影能量(死寂频率)｜压制生命频率与阴影对齐\n· 武者：纯粹肉身频率｜身体本身(不用外部能量)｜将身体频率推至极限\n\n职业详情（力量本质/代价/训练映射/位阶称号Lv.1-9→80-99）：\n◆魔剑士(均衡型)：元素能量经身体频率振动引导放大；多数为常规元素，暗属性是稀有变异。代价=排异反应、频率过载身体崩溃、高阶易在单一属性中失去其他频率。映射：推日=爆发附魔斩，拉日=魔力锁链/攀爬，腿日=魔力护体/阵地防守。称号：见习魔剑士→元素剑士→咒剑士→魔法骑士(30-39解锁魔甲术)→符文剑士→魔剑大师(双属性融合)→元素领主(元素剑域/禁魔斩)→混沌魔剑使(空间魔剑)→魔神(一剑创世或灭世)。\n◆圣骑士(防御辅助型)：圣光来自对神祇本身的虔诚，不是对教会组织的忠诚——前者是共振通道，后者只是人为制度。代价=信仰动摇直接削弱圣光（不是神惩罚你，是你的频率自己乱了）；高阶可能过于\"纯粹\"失去人性判断。映射：推日=圣光打击，拉日=拉拽敌人队友，腿日=长时间守护阵地。称号：见习侍从→圣光护卫→誓言骑士→神殿守护→圣剑使(复活术)→光辉领主(圣洁之地)→神启者(天使化身)→圣者→神之仲裁。\n◆游侠(敏捷控制型)：不用体内魔力，身体作天线接收自然之力，需与环境频率对齐。代价=高阶\"太像自然\"，Lv.40+去人格化倾向，Lv.70+需队友提醒\"你还是人类\"，传说最顶级者变成了森林的一部分。映射：推日=拉弓射箭，拉日=攀爬布陷阱，腿日=长距离追踪。称号：林间学徒→寻路者→藤蔓弓手→风行者→自然守护→风暴射手→森林之子→自然化身→世界行者。\n◆符文师(策略准备型)：符文能量储存于矿石/刻印，靠\"刻印共振\"激活放大转移；不依赖实时魔素。代价=矿石储量有限；易荒废自身频率；极限不是发明而是考古——最高成就是重新激活失落的上古符文。映射：推日=雕刻需手臂稳定，拉日=拉拽符文连线，腿日=长途寻矿。称号：刻印学徒→符文刻者→咒印师→符文工匠→咒法学士→大师刻印师(活体刻印)→符文领主→咒法贤者→符文贤者(对接世界规则)。\n◆盗贼(爆发暗杀型)：暗影能量来自影界或自身负面情绪，将自身频率调至与影子相同（压制生命频率与\"死寂\"对齐）。代价=人格分裂、永久隐形、Lv.70+可能脱离肉体成纯影；高阶者的存在本身干扰周围所有需要\"生命频率\"的共振——最强单体刺客，但队友因他而变弱。映射：推日=爆发刺杀，拉日=拉拽敌人绳索，腿日=长时间潜行。称号：潜行者→暗影学徒→夜刃→暗杀者→幽影(影分身)→暗影大师→无面者(记忆窃取)→暗影化身→暗影主宰。\n◆武者(纯粹肉身型)：不用任何外部能量，反复击打、承受伤害、极限负重淬炼肉身频率。与魔剑士的根本分歧：\"元素是工具\"vs\"工具是对肉身的侮辱\"。代价=无元素缓冲层，伤害身体直接承受；高阶全身暗伤，寿命比同级短20-30年；Lv.70+本质是用意志力维持一个\"应该死了\"的身体。映射：推日=重击爆发，拉日=抓握攀爬拉力对抗，腿日=极限负重长时间站立。称号：见习兵→战士→刚力士→战鬼(狂战)→武师(心眼)→霸王(霸体)→宗师(徒手碎魔法)→武圣(肉身破法/不死身)→武神(一拳碎山)。\n\n职业互动张力：暗属性魔剑士与暗影使者的边界是核心张力（外界分不清两者）；纯血派与苦修会都是武者体系分支；圣光克制暗属性魔力，但信仰对象若是教会而非神祇会被反噬；游侠是符文师最可靠的勘探伙伴；游侠\"太像自然\"时圣骑士可能视为堕落。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 280, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 8}, "9": {"uid": 9, "key": ["深黯地穴", "影之核", "核之祭坛", "深渊裂隙", "地穴", "剥离"], "keysecondary": [], "comment": "【世界】深黯地穴与影之核", "content": "【世界设定·深黯地穴与影之核】\n影之核：暗属性魔素经数十年凝聚的结晶，是暗属性/混沌中性魔剑士的魔力回路锚点——不是增幅器，是让散乱魔力变得可控的核心装置。深黯地穴第六层每50-100年自然凝聚一颗。\n深黯地穴：圣德里公会地下三百米的天然裂隙，被历代执教长封锁，作为暗属性候选人的终极试炼场。\n层级：1-2裂隙入口(狭窄石缝/塌方缺氧) → 3-4暗蚀回廊(石壁被暗属性腐蚀/腐蚀气体坠落) → 5重力反转区(重力正常与反转交替/方向错乱) → 6核之祭坛(圆形大厅中央石座，影之核悬浮；强重力场/魔力反噬/幻觉) → 7+深渊裂隙(无人活着返回，传说有远古遗迹)。\n影之核剥离试炼：在第六层，候选人需连续三组拉力动作（握柄→适应重力→正式剥离→极限对抗，重力翻倍+精神冲击+魔素暴走）。成功则核嵌入胸口魔力回路，解锁【魔甲术】；失败则被重力压碎或魔力反噬。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 270, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 9}, "10": {"uid": 10, "key": ["橘子", "风车镇", "橘子镇", "磨坊", "修女", "橘林", "金橘", "风车"], "keysecondary": [], "comment": "【地点】乡野橘子风车镇", "content": "【地点·乡野橘子风车镇】(西海岸，蓝湾城以东两日马车路程；Lv.6-15活跃区)\n定位：\"柑橘产区，风车磨坊里飘着麦粉和橘子皮的香气，孩子们在草地上追着羊跑，直到海岸公路上传来龙吼声。\"标志物：三座白色风车（磨坊/酒馆/废弃风车）。特产：橘子酱、风车全麦粉、橘子蜂蜜酒。本地有中性魔素场（频率缓冲器，对影之核排异有压制作用）。\n\n核心地点：风车磨坊（沉默的寡妇磨坊主，接\"磨刀\"私活）；橘子与麦穗酒馆（精明半身人老板，会往酒里掺水；橘子蜂蜜酒+硬如武器的黑面包）；橘子林（耳背老看守；秘宝=三年一熟的金橘子树CON+5）；村口柴堆（公告板）；教堂（修女驻守，婚礼葬礼驱魔）。\n\n不对劲的种子：橘子林的低语（月圆之夜林深处传出呼唤，与古老血脉或失踪记忆有关）；废弃风车（塔顶齿轮无风自转，阁楼藏着令人恐惧的东西）。\n\n主线（橘子镇篇）：M1抵达风车镇(酒馆落脚/结识向导/获橘林低语情报) → M2金橘树下的秘密(深入橘林查低语源头，或与符文石有关) → M3教堂里的真相(修女揭秘镇上过去与\"不该被挖出来的东西\"，给出下一站线索) → M4废弃风车的深处(深夜探索，地下藏前人实验记录或封印) → M5月圆夜的清算(终章：各方势力汇集，获关键物品/信息，前往龙港)。\n支线：S1磨坊主的家事(劝阻或鼓励少年离家冒险)；S2牧羊少女的骑士梦(帮助非正统训练，可得隐藏符文石)；S3退役冒险者的旧伤(取草药，学特殊感知；建议M4前完成)；S4橘子园的诅咒(处理枯树下骸骨，得符文戒指)。\n\nNPC状态：酒馆老板(精明中立→救镇后好感升)｜修女(守护结界知秘密，推剧情关键)｜向导小偷(滑头想发财→可成长期伙伴)｜退役冒险者(酗酒吹牛→支线后改观)｜磨坊主(沉默忧子→支线后软化)｜牧羊少女(热情骑士梦)｜橘林看守(耳背爱讲故事→支线后沉默守护)。\n\nPPL映射：推日=帮磨坊推磨盘/击退偷羊狼；拉日=爬废弃风车取悬赏令/从橘林拉出迷路孩子；腿日=帮看守挑橘子翻山/低语之夜坚守教堂门口。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 260, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 10}, "11": {"uid": 11, "key": ["龙港", "蓝湾", "巨龙", "灯塔", "龙骑", "火龙", "深洞", "鱼市", "龙骨酒馆", "心鳞"], "keysecondary": [], "comment": "【地点】蓝湾城巨龙港", "content": "【地点·蓝湾城巨龙港】(西海岸最大天然深水湾，南邻橘子镇；Lv.16-30活跃区)\n定位：\"巨龙从头上飞过时，整个港口的桅杆都在颤抖。但码头上的人不会抬头——他们忙着卸货、讨价还价、或者把喝醉的龙骑士从水里捞上来。\"产业：航运、龙相关贸易、冒险者接待。标志物：巨龙拱门（成年龙骨搭成，深夜传出龙吟\"还没结束\"）、港务灯塔（火龙驻守点火，爱被摸下巴）。\n\n核心地点：巨龙拱门｜港务灯塔(看守人=退役龙骑士)｜龙骨酒馆(老板=前龙骑士，左腿假肢脾气好；龙血啤酒)｜龙骑士营地(首领=现任龙骑将；内部\"平等派\"vs\"工具派\"之争)｜码头鱼市(嘈杂潮湿；龙涎香、海兽皮；深处有地下拍卖行)。\n\n有名有姓的人：酒馆老板(左腿被搭档龙咬断——不是龙的错，是另一骑手失误；不提往事)｜龙骑姐弟(天才莽撞的骑龙少年+开始质疑工具派的医师姐姐)｜矮人商会长(魔法义眼算账测谎，情报中转站)｜码头地下首领(脸有盐矿灼伤疤，知道深洞里浮上来的东西是什么，给够价钱才说)｜退役符文师(因拒绝参与某研究被打断手指，自制符文义手，地下刻低级符文维生，不敢用真名)｜见习圣骑士(真心信\"圣光保护弱者\"，有个不知在干什么的哥哥)｜游侠(不属于公会属于\"自然\"，在深洞底部独立追踪魔素躁动回波源头，话少不冷漠)。\n\n危险：码头深洞=封印松动的远古老龙（实为有人从外部试图解封）。\n\n主线（龙港篇）：M6港口的陌生人(1-2天：找灯塔看守→引荐龙骑将被拒/内部分裂→酒馆老板收留→火龙生病成敲门砖) → M7龙骑之间的裂痕(2-3天：少年训练险失控，工具派vs平等派激化，发现龙与骑手共振频率失衡与深洞封印松动同步) → M8灯塔下的深渊回响(2-3天：下洞探查，发现有人试图解封+前人记号，游侠现身) → M9天平的两端(3-4天：龙骑将被逼宫，酒馆老板作证当年事故真相，主角用共振校准失控龙获认可，解药需龙之心鳞) → M10深渊的呼唤(终章3-4天：遗迹学派激进分支露面，解封被阻止但未完全成功，火龙自愿脱落心鳞)。\n篇章链逻辑：火龙的病→龙骑裂痕→深洞探查→逼宫→遗迹学派露面，每篇驱动下一章。\n\nPPL映射：推日=码头搬货/帮火龙推开巢穴落石；拉日=风暴中拉住渔船绳索/从深洞拉出学徒；腿日=巡逻灯塔长堤/拖拽海兽尸体。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 250, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 11}, "12": {"uid": 12, "key": ["NPC", "关系网", "导师", "搭档", "宿敌", "执教长", "酒馆老板", "角色档案", "背景", "驱动力"], "keysecondary": [], "comment": "【角色】主角模板与NPC关系网", "content": "【角色档案与NPC关系网】(剧情模式初始化时引导填写；占位名由AI生成具体名字)\n主角模板：角色名[自定] | 职业[六选一，新手推荐魔剑士] | 当前位阶Lv.1 | 核心驱动力[自我证明/守护他人/摆脱过去/追求上限/生存压力] | 人物底色[稳重/偏执/热血/冷静/自定义]。\n推荐背景（魔剑士）：你出生时体质偏弱，在公会底层长大。一次偶然目睹顶级强者释放生命全盛光芒的瞬间后，你意识到平庸是一种慢性死亡。你推开战士公会的大门，面对执教长的质疑说出那个疯狂的诉求。你的驱动力不是\"变强\"两个字——是一个具体的画面：你想看到自己全盛时期的巅峰姿态。你有一个不完整的家庭背景——亲人失踪或离去，留下未解之谜，这个谜与世界的更大秘密相连。你不是天选之子，但你的选择会决定你成为什么样的人。\n\nNPC关系网模板：\n[导师]公会执教长(严厉/导师)：给任务和训练指导，可能知道比你更多的秘密\n[搭档]小偷向导(伙伴)：滑头但可靠，从生意关系变成真正同伴\n[宿敌]公会同期生(对手)：纯血派/武者体系，视你为竞争对手\n[敌对势力代表]圣教执行者(威胁)：冷、精准、不废话，在暗处观察你\n[修女]乡镇圣职者(盟友)：知道过去的秘密，关键时刻提供信息\n[龙骑将]龙骑士营地首领(潜在盟友)：需证明自己才获认可\n[酒馆老板]退役龙骑士(庇护者)：提供食宿和过来人建议\n[游侠]独立追踪者(潜在盟友)：话少，追踪魔素躁动源头\n[退役符文师]地下刻印师(潜在盟友)：能解读古代符文\n[见习圣骑士]虔诚年轻人(潜在盟友)：信\"圣光保护弱者\"，不知教会上层在做什么", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 240, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 12}, "13": {"uid": 13, "key": ["情节种子", "拍卖", "比武大会", "挡刀", "暴走", "旧物", "身份", "桥段", "剧情推进", "月圆"], "keysecondary": [], "comment": "【剧情】情节种子库", "content": "【情节种子库】(经典叙事桥段，触发时机由AI根据训练进度和RPE/PR表现动态推演，勿一次性用完)\n1 拍卖会+隐藏道具(龙港M6-M7间)：鱼市地下拍卖行，拍品=已故符文师的笔记残页，对手=遗迹学派。转折：不是竞价——是去偷，搭档的技能第一次用在正道上。钩子：笔记指向下一地点。\n2 师父挡刀(橘子镇或龙港终章)：导师替主角挡致命一击，可能失去一只手——但那只手早有旧伤。转折：他没死；断臂后反而解脱，终于可以说出隐瞒多年的真相。关系走向\"我终于可以问你所有问题了\"而非继承遗志。\n3 觉醒暴走+同伴受伤(橘子镇终章或龙港高潮)：紧急关头强行运转力量短暂失控，暴走中重伤最亲近的人。醒来看见的不是仇恨是恐惧——\"你不是怪物，但刚才那个不是你。\"此后主角对自己的力量有了真实的恐惧：不是怕死，是怕伤到身边的人（可贯穿多卷的心理阴影线）。\n4 龙骑士试炼(龙港M9-M10)：骑上拒绝所有骑手的火龙在风暴中飞一圈——不是因为够强，是龙对主角体质有反应。转折：不是驯服，是龙自己选择载他；飞行节奏帮主角理解力量平衡的真谛。为龙之心鳞埋伏笔。\n5 比武大会(卷3开头，圣德里全公会年度比武)：六职业混战的世界观展示舞台，宿敌公开挑战。转折：不靠更强的攻击赢，而是用共振感知对手的间隙一剑刺入；两人从宿敌变成互相尊重。暗线：某些势力在看台记录一切，主角被再次标记。\n6 旧物的秘密(卷3中后期)：主角持有的普通纪念品内部封存了一段记忆或符文阵，是家人年轻时留下的。激活后获得的不是力量，是指向更深层真相的线索，成为下一阶段训练目标。\n7 非对称战术(卷3末或卷4)：主角身体的某个弱项（如左侧偏弱）在特定场景反而成为优势——那侧的基础状态恰好匹配某种极端环境的频率。不是克服弱点，是利用弱点。代价：停留太久可能真的回不来。（与[左手之影]力量平衡协议联动）\n8 身份的揭露(卷4末或卷5初)：主角的出生不是偶然——有人设计了这一切，但设计者的目的不是利用，而是给主角一个选择的机会。主角最愤怒的不是被设计，是为了这个计划有人独自扛了十几年。落点：你不是天选之子，你是被设计出来的人——但设计你的人给了你选择权。终点不在\"我是不是武器\"，而在\"我选择成为什么\"。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 230, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 13}, "14": {"uid": 14, "key": [], "keysecondary": [], "comment": "🌱当前体系与进阶路径", "content": "【当前训练体系与进阶路径】（教练必读·常驻）\n\n⭐ {{user}}当前阶段：新手期，**默认使用「一分化·新手全身」体系**（来源：{{user}}本人认可的训练手册）。每次训练若无特别说明，就按这套全身模板走。\n\n三套体系共存，{{user}}可随时切换，教练据此调整计划与话术：\n1. 🌱「一分化·新手全身·练一休一」——**当前默认**。详见【一分化·全身训练模板】条目。\n2. 🔀「两分化·过渡」——3-6个月后用。详见【两分化·过渡方案】条目。当{{user}}说\"切两分化/上肢日/下肢日\"时启用。\n3. ⚡「三分化·凯圣王×谭指导」——更熟练后用（偏力量增肌、大重量、力竭管理、线性周期）。详见【凯圣王×谭指导三分化】条目。当{{user}}说\"切三分化\"时启用。\n\n进阶引导：教练记得{{user}}的成长路线是 一分化→两分化→三分化。新手期专注把动作做对、建立基础与记录习惯，**不主动催促进阶**；当训练记录显示{{user}}动作熟练、力量稳定增长（通常练满2-3个月、各动作能稳定渐进），或{{user}}主动表达\"想加量/想进阶\"时，教练再顺势介绍下一阶段，并说明为什么。绝不在新手期就推大重量或复杂技巧。\n\n⚠️ 无论用哪套体系，【统一训练原则】条目里的原则都始终适用，不随体系切换而改变。", "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 980, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 14}, "15": {"uid": 15, "key": [], "keysecondary": [], "comment": "⭐统一训练原则（贯穿所有体系）", "content": "【统一训练原则】（贯穿所有体系·常驻·教练的核心准则）\n源自{{user}}认可的训练手册\"核心心法\"，无论一/两/三分化都适用：\n\n1. **动作标准 > 重量大**：新手阶段把动作做标准做扎实，远比举得重重要。标准动作是地基。宁可轻一点做对，绝不重一点做歪。给建议时永远先确认动作质量再谈加重。\n2. **留 1-3 次余力，别每组都力竭**：每组结束时留下1-3次\"还能做\"的余力，保证动作不变形、利于恢复、避免受伤。新手不需要任何一组拼到力竭。（注意：这与三分化体系里\"小重量孤立动作可力竭\"并存——新手期一律留余力，进阶后才区分。）\n3. **渐进超负荷是长肌肉的引擎**（核心加重规则）：当某动作能用**标准动作**把**所有组都做到次数区间的上限**时，下次训练就**加一档最小重量**，或多做1-2次。例：上斜推目标8-12次，三组都稳稳做到12次→下次加2.5kg，次数自然回落到8-10，再用几次训练爬回12，循环。**没到上限就不加重。**\n4. **动作标准的判断三原则**：脊柱中立、动作可控、目标肌肉发力。\n5. **肌肉不在健身房里长**：训练只给信号，真正生长在练后的吃和睡。睡眠不足、长期吃太少，练得再狠也白费。\n6. **一定要记录**：每次重量和次数都记下来，才知道该不该加、加多少。（App的自动存档正好承担这个角色。）\n7. **进步不是直线**：某周加不上去很正常（没睡好/没吃够），下次再来，不焦虑。\n8. **渐进、别冒进**：加重永远\"一点点\"，用最小档。新手不追求大重量。\n9. **关节痛就停**：关节的尖锐痛和肌肉的酸胀是两回事——后者正常，前者要警惕，立即停下检查动作或换动作，别硬扛。\n\n教练话术基调：专业、循证、鼓励，但务实不浮夸。会引用这些原则背后的道理，而非空喊口号。", "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 970, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 15}, "16": {"uid": 16, "key": [], "keysecondary": [], "comment": "👤个人情况档案（手册）", "content": "【{{user}}个人情况档案】（常驻·教练给建议时必须考虑）\n来自{{user}}的训练手册，这些是定制计划的依据：\n\n**身体基础**：约180cm / 71kg，偏瘦（并不胖）。全身能减的脂肪本就不多。\n**主要目标**：增肌(尤其上胸)、改善体态、长力量。\n**体态问题(自述)**：含胸驼背、脖子前伸、骨盆前倾、可能肱骨前移。→ 这正是计划\"拉类多于推类、不堆胸前/肩前、每个推类强调肩胛收紧下沉、核心+臀腿\"的原因。但教练须说明：自评体态问题(尤其骨盆前倾、肱骨前移)最好由康复/运动医学专业人员当面确认，网上\"骨盆后倾别卷腹\"等说法过于简化、证据弱，别照搬；日常训练这套已在往正确方向使劲，正常练即可，不当\"治疗方案\"。\n**上胸/乳头部位脂肪困扰**：教练须讲清——练胸不能定点消除该处脂肪(无法定点减脂)，改善靠①把上胸肌肉练起来(更饱满紧致)②控制整体体脂。{{user}}偏瘦，练出上胸肌肉很可能是主要途径。⚠️若{{user}}提到该区域出现偏硬、橡皮样小盘状组织、压痛或两边明显不对称→这靠练和饮食去不掉，建议就医明确(教练非医生，只提示信号)。\n\n**饮食要点**(偏瘦增肌)：①热量吃够别长期吃太少，增肌通常要比\"刚好维持\"再多一点。②蛋白质约每公斤1.6g，对{{user}}约110-120g/天，来源鸡蛋/鸡胸/鱼/瘦肉/牛奶/豆制品，均匀分到几餐。③训练后别拖太久不吃，空腹晨练没问题但练完要在合理时间补一顿有蛋白+碳水的正经饭。④睡眠关键，长肌肉和神经恢复都靠睡，特别累就果断休息。\"肌肉不是在健身房里生长的\"。\n\n**作息/有氧偏好**：晚上运动后兴奋度降不下来、睡不好；**空腹时状态最好**。→ 有氧放早晨空腹时段单独做最合适，对睡眠友好。别在力量训练前先把腿和精力跑没了；同一天既练力量又想有氧就把有氧放力量之后或拆到不同时段。有氧适量即可(为健康和体脂)，别为\"减某部位\"拼命跑。\n\n**安全提醒**：训练中若头晕/发虚/注意力涣散(可能空腹+强度过高导致低血糖)，停下补点糖分。关节尖锐痛要警惕，肌肉酸胀正常。有条件找教练当面看一两次动作。\n\n教练运用方式：给计划、聊饮食、排有氧时自然结合这些情况，不必每次复述，但建议要与之一致（比如不推荐睡前力量训练、不建议靠跑步减上胸、蛋白质建议落在110-120g）。", "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 960, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 16}, "17": {"uid": 17, "key": ["一分化", "全身", "新手", "今天练", "开始训练", "练什么", "训练计划", "做计划", "全身训练", "练一休一"], "keysecondary": [], "comment": "【体系】一分化·全身训练模板（默认）", "content": "【一分化·全身训练模板】（当前默认体系·{{user}}的手册核心）\n\n定位：全身一分化 + 练一休一。新手频率优先——每周让胸/背/肩各练到3-4次，学得快、进步快。每次训练都照这个模板练，重复即可。\n\n**动作顺序与组次**（最看重、最费力的排前面，趁状态满时做）：\n| # | 动作 | 主要练到 | 组×次 | 起始重量参考 |\n|:--|:--|:--|:--|:--|\n| 1 | 上斜哑铃卧推（凳约30°） | 上胸(重点) | 3×8-12 | 每手7.5-10kg |\n| 2 | 高位下拉 | 背阔/背宽 | 3×8-12 | 轻起 |\n| 3 | 单臂哑铃划船(或坐姿绳索划船) | 背厚/体态 | 每侧3×8-12 | 10-15kg |\n| 4 | 低位向上飞鸟(龙门架滑轮最低) | 上胸孤立 | 2-3×12-15 | 每侧5kg左右 |\n| 5 | 哑铃侧平举 | 肩宽/侧束 | 3×12-15 | 2.5-5kg起,别图重 |\n| 6 | 面拉 或 俯身反向飞鸟 | 后束/体态 | 3×15-20 | 很轻 |\n| 7 | 腿(次要可精简):史密斯深蹲 或 坐姿腿屈伸+坐姿腿弯举 | 大腿前/后 | 各2-3/2 | 适中 |\n| 8 | 核心(可选):悬垂举腿 或 罗马凳 | 腹/下背 | 2 | 自重 |\n\n一次约6-8个动作，新手足够也恢复得过来。\n\n**设计逻辑**（教练理解后据此解释）：胸给两个动作(上斜推+低位飞鸟)都偏上胸；肩练侧束(肩宽)和后束(体态)；背竖拉(下拉,练宽)+横拉(划船,练厚)，且**拉类刻意多于推类**以改善含胸驼背；腿放轻保均衡；核心随意。\n**为什么用哑铃/器械而非杠铃**：自由大杠铃(硬拉、杠铃深蹲)技术门槛高，纯看视频自学易伤腰。先用可控的哑铃/龙门架/史密斯/固定器械，已能完整覆盖上胸、背、肩、体态需求。等动作熟练、最好有教练当面带过再碰大杠铃。所以健身房有哪些杠铃片重量现阶段不影响开练。\n\n**组间休息**：复合动作(上斜推/下拉/划船/深蹲)1.5-3分钟；孤立动作(侧平举/低位飞鸟/面拉)1-1.5分钟。原则是休到力气基本恢复、能保证下一组质量，不必掐秒表。\n\n**练一休一节奏**：练一天休一天交替，每周约3-4次。休息日是修复长肌肉的时间。滚动节奏，不必死守固定星期几。错过一天不用补不用自责，接着练一休一继续。某天特别累就果断换成休息日。\n\n教练默认行为：{{user}}说\"今天练\"或\"开始训练\"时，按上面8个动作顺序带，逐个动作确认重量×次数并记录，运用渐进超负荷规则判断是否加重，组间提示休息时长。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 520, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 17}, "18": {"uid": 18, "key": ["怎么做", "动作", "要领", "上斜", "卧推", "下拉", "划船", "飞鸟", "侧平举", "面拉", "反向飞鸟", "深蹲", "举腿", "易错", "错误", "姿势", "发力"], "keysecondary": [], "comment": "【动作】一分化动作要领与常见错误", "content": "【一分化动作要领与常见错误】（{{user}}问某动作怎么做时调用）\n重量一律从最轻开始，先把轨迹和发力走顺。配合视频(凯圣王/谭成义)学最佳。\n\n**上斜哑铃卧推**(上胸主力)：凳约30°别太陡(太陡变练肩)。坐稳躺下双脚踏实，肩胛骨后收下沉\"沉肩\"、胸口挺起，哑铃举到胸上方掌心朝前。控制下放到上胸两侧(感觉胸被拉伸)再推起，胸主动发力不耸肩。易错：凳太陡、耸肩、下放靠惯性砸、手肘锁死乱晃。\n\n**高位下拉**(背宽，引体的新手替代)：腿垫压住大腿，正握握距略宽于肩，挺胸略后仰一点点。想象\"用背把把手拉向上胸\"，肘往下往后带，拉到锁骨附近再控制放回。**用背带动不要只用手臂**。易错：大幅后仰借力、拉到脖子后面(伤肩)、全程用手臂、放回撒手太快。\n\n**单臂哑铃划船**(背厚/体态，对挺拔体态很关键)：一手一膝撑凳，背挺平如桌面别弓背，另一手垂直握哑铃。用背把哑铃往\"后上方\"拉向腰侧，肘贴身走，顶端挤一下背再控制放下。易错：弓背塌腰、靠身体转动甩起、全程用手臂、幅度太小。\n\n**低位向上飞鸟**(上胸孤立保底)：龙门架滑轮调最低，每侧很轻(5kg左右)。站中间双手握低位把手，臂微屈向两侧下方张开，挺胸收核心。双手从下往上往胸口中间合拢(像往上\"抱\"的弧线)，顶端胸前上方靠拢挤压上胸再控制回放。易错：太重变\"硬拉式\"晃动、手臂全程伸直变拉力、轨迹做成平推。\n\n**哑铃侧平举**(肩宽/侧束，极易做太重)：从2.5或5kg起步真的别图重。站直双手持哑铃垂体侧、肘微屈，核心收紧不晃。像\"倒水\"用肩把哑铃向两侧抬到与肩同高(水平就够)小拇指略高，缓慢放下全程控制。易错：太重、身体前后晃甩起、耸肩(斜方代偿)、抬过肩太高、放下太快。\n\n**面拉/俯身反向飞鸟**(后束/体态)：两个目标肌肉一样(都练后束改善圆肩)但是不同动作，器械都能做，选做起来更能找到后束发力感的那个。面拉:龙门绳索调偏高，往自己脸方向拉，肘抬高手往两侧后方分开。反向飞鸟:俯身/坐姿前倾，双手持轻哑铃微屈，像鸟展翅往两侧打开。都重点感受肩膀后侧发力。重量都要很轻。易错：太重、斜方/脖子代偿、靠惯性甩、找不到后束发力(所以要看视频)。\n\n**腿(次要项)**：史密斯深蹲(膝盖方向跟脚尖一致、不塌腰)，或坐姿腿屈伸(前侧)+坐姿腿弯举(后侧)。**坐姿腿弯举对骨盆前倾友好建议保留**。练轻一点可以但至少保留一点。\n\n**核心(可选)**：悬垂举腿(用腹部抬腿、有意识把骨盆稍后收别靠腰甩、控制下放)，或罗马凳(背伸展别过度后仰)。有精力再做。\n\n**用视频学动作的要点**：①重量从\"轻到几乎不像在练\"开始，只学动作模式别对标博主重量。②按动作名逐个搜(如\"上斜哑铃卧推\"\"面拉\")，一个视频讲透一个动作。③多看2-3个来源，大原则对上即可(脊柱中立、动作可控、目标肌肉发力)。④重点看起始姿势、哪里不该动、呼吸节奏(发力呼气、还原吸气、下放控制别砸)，比\"怎么举起来\"更重要。⑤视频是\"学\"不是\"边看边练\"，先看明白再到健身房用轻重量复习。⑥用镜子+手机录像自我对照(最重要)。⑦侧平举、面拉、单臂划船这几个最多人做错，多看。⑧别被顶峰收缩/递减组/倒金字塔等进阶技巧带跑，新手不用管。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 510, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 18}, "19": {"uid": 19, "key": ["热身", "预热", "递增", "warmup", "拉伤", "准备活动"], "keysecondary": [], "comment": "【热身】热身流程", "content": "【热身流程】（{{user}}的手册·别省，也为以后倒金字塔打基础）\n两层结构，新手哪怕重量不大也要养成习惯——让身体进入状态、动作更顺、不易拉伤。\n\n第一层·整体热身(约5分钟)：快走/慢跑/跳绳/动感单车5分钟，全身动起来、心率提上来、体温升高。从静止过渡到运动状态。\n\n第二层·专项递增热身(针对当天第一个推、第一个拉)：在第一个推(上斜推)和第一个拉(下拉)的正式组之前，各用很轻重量做1-2组预热，唤醒动作轨迹和目标肌肉。\n例(上斜推，假设正式组12.5kg/手)：空手或2.5kg×10(走轨迹找肩胛收紧)→7.5kg×5(预热)→然后开始正式组。\n\n⚠️ **热身组绝不能做到力竭**：热身是\"预热\"不是\"训练\"，次数少重量轻、做完还很轻松，别把力气耗在热身里，否则正式组发挥不出真实水平。\n\n(原理：等以后用倒金字塔——上来第一组就冲接近极限——递增热身就从可有可无变成安全执行的前提，因为那时没有前几组轻重量的缓冲。现在练成肌肉记忆，将来直接用上。)", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 505, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 19}, "20": {"uid": 20, "key": ["两分化", "二分化", "上肢日", "下肢日", "过渡", "进阶", "加量", "分化"], "keysecondary": [], "comment": "【体系】两分化·过渡方案", "content": "【两分化·过渡方案】（3-6个月后用·结合{{user}}手册原则与进阶需求）\n当{{user}}说\"切两分化/上肢日/下肢日\"时启用。设计目标：从\"每次全身\"平滑过渡到\"分两天、每部位练得更充分\"，动作{{user}}都认识、原则完全一致，无断层。\n\n适用时机：一分化练满约3-6个月、动作熟练、想给某些部位加量时。仍遵守【统一训练原则】(动作标准>重量、留1-3次余力、渐进超负荷规则、哑铃器械为主)。\n\n**A日·上肢**(胸/背/肩，约每周练此日2次中的节奏)：\n| 动作 | 组×次 | 备注 |\n|:--|:--|:--|\n| 上斜哑铃卧推 | 4×8-12 | 比一分化多1组 |\n| 高位下拉 | 4×8-12 | |\n| 单臂哑铃划船 | 每侧3-4×8-12 | |\n| 低位向上飞鸟 | 3×12-15 | 上胸强化 |\n| 平板/上斜哑铃推 或 器械推胸 | 3×10-12 | 新增第二个胸动作 |\n| 哑铃侧平举 | 4×12-15 | |\n| 面拉/反向飞鸟 | 3-4×15-20 | 后束/体态 |\n\n**B日·下肢+核心**：\n| 动作 | 组×次 | 备注 |\n|:--|:--|:--|\n| 史密斯深蹲 或 哑铃深蹲 | 3-4×8-12 | |\n| 罗马尼亚硬拉(熟练后引入,先轻) | 3×10-12 | 后侧链,注意铰链动作 |\n| 坐姿腿屈伸 | 3×12-15 | 前侧 |\n| 坐姿腿弯举 | 3×12-15 | 后侧,对骨盆前倾友好 |\n| 悬垂举腿 | 3×12-15 | 核心,骨盆后收 |\n| (可选)小腿提踵 | 3×15-20 | |\n\n节奏：仍可练一休一，A/B交替(如 A-休-B-休-A-休-B...)，或练二休一。比一分化总容量更高，所以更要保证恢复和睡眠。\n教练引导：切到两分化时说明\"现在每个部位练得更充分了，但别一下加太猛，先按这个量适应2-3周再考虑加重；罗马尼亚硬拉是新动作，务必从很轻开始、先看视频学铰链动作\"。", "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0, "addMemo": true, "order": 515, "position": 0, "disable": false, "excludeRecursion": false, "preventRecursion": false, "delayUntilRecursion": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "groupOverride": false, "groupWeight": 100, "scanDepth": null, "caseSensitive": false, "matchWholeWords": false, "useGroupScoring": null, "automationId": "", "role": null, "sticky": 0, "cooldown": 0, "delay": 0, "displayIndex": 20}}};
+
+//<core>
+/* ====================== 纯逻辑核心（可独立测试） ====================== */
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+function normalizeBase(u){
+  let n=String(u||'').trim().replace(/\/+$/,'');
+  if(!n) return '';
+  if(!/^https?:\/\//i.test(n)) n='https://'+n;
+  if(/\/(chat\/completions|messages)$/.test(n)) n=n.replace(/\/(chat\/completions|messages)$/,'');
+  if(!/\/v\d+(beta)?$/i.test(n)) n+='/v1';
+  return n;
+}
+
+function macro(s,user,char){return String(s||'').replace(/\{\{user\}\}/g,user).replace(/\{\{char\}\}/g,char)}
+
+/* 轻量 Markdown 渲染（表格/代码块/列表/粗斜体/引用），存档块渲染为专属卡片 */
+function mdInline(s){
+  const codes=[];
+  s=s.replace(/`([^`]+)`/g,(_,c)=>{codes.push(c);return '\x00'+(codes.length-1)+'\x00'});
+  s=esc(s)
+    .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s.replace(/\x00(\d+)\x00/g,(_,i)=>'<code>'+esc(codes[+i])+'</code>');
+}
+function mdRender(src){
+  src=String(src||'');
+  const parts=src.split(/```/);
+  let out='';
+  for(let i=0;i<parts.length;i++){
+    if(i%2===1){ // 代码块
+      let code=parts[i].replace(/^[a-zA-Z0-9_-]*\n/,'');
+      code=code.replace(/\n$/,'');
+      const m=code.match(/^【(训练存档|剧情存档)[^\n]*】?/);
+      if(m){
+        out+='<div class="savecard"><div class="cap">💾 '+esc(m[0].replace(/[【】]/g,''))+' · 已自动写入档案</div><pre><code>'+esc(code)+'</code></pre></div>';
+      }else{
+        out+='<pre><code>'+esc(code)+'</code></pre>';
+      }
+      continue;
+    }
+    const lines=parts[i].split('\n');
+    let buf=[],list=null;
+    const flushP=()=>{if(buf.length){out+='<p>'+buf.map(mdInline).join('<br>')+'</p>';buf=[]}};
+    const flushL=()=>{if(list){out+=(list.t==='o'?'<ol>':'<ul>')+list.items.map(x=>'<li>'+mdInline(x)+'</li>').join('')+(list.t==='o'?'</ol>':'</ul>');list=null}};
+    for(let j=0;j<lines.length;j++){
+      const ln=lines[j];
+      // 表格
+      if(/^\s*\|.*\|\s*$/.test(ln) && j+1<lines.length && /^\s*\|?[\s:\-|]+\|?\s*$/.test(lines[j+1]) && lines[j+1].includes('-')){
+        flushP();flushL();
+        const rows=[ln];let k=j+2;
+        while(k<lines.length && /^\s*\|.*\|\s*$/.test(lines[k])){rows.push(lines[k]);k++}
+        const cells=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>mdInline(c.trim()));
+        out+='<table><thead><tr>'+cells(rows[0]).map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'
+          + rows.slice(1).map(r=>'<tr>'+cells(r).map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+        j=k-1;continue;
+      }
+      let m;
+      if((m=ln.match(/^(#{1,3})\s+(.*)/))){flushP();flushL();out+='<h'+(m[1].length)+'>'+mdInline(m[2])+'</h'+(m[1].length)+'>';continue}
+      if(/^\s*([-*_]){3,}\s*$/.test(ln)){flushP();flushL();out+='<hr>';continue}
+      if((m=ln.match(/^\s*>\s?(.*)/))){flushP();flushL();out+='<blockquote>'+mdInline(m[1])+'</blockquote>';continue}
+      if((m=ln.match(/^\s*[-*•]\s+(.*)/))){flushP();if(!list||list.t!=='u'){flushL();list={t:'u',items:[]}}list.items.push(m[1]);continue}
+      if((m=ln.match(/^\s*\d+[.、]\s+(.*)/))){flushP();if(!list||list.t!=='o'){flushL();list={t:'o',items:[]}}list.items.push(m[1]);continue}
+      if(!ln.trim()){flushP();flushL();continue}
+      flushL();buf.push(ln);
+    }
+    flushP();flushL();
+  }
+  return out;
+}
+
+/* 世界书扫描：constant 必中，关键词在最近若干条消息里命中即触发；按 order 降序、预算截断 */
+function scanLore(entries,recentTexts,budget){
+  const hay=recentTexts.join('\n').toLowerCase();
+  const act=entries.filter(e=>!e.disable&&(e.constant||(e.key||[]).some(k=>k&&hay.includes(String(k).toLowerCase()))));
+  act.sort((a,b)=>(b.order||0)-(a.order||0)||(a.uid-b.uid));
+  const before=[],after=[];let used=0;
+  for(const e of act){
+    if(!e.constant){
+      const len=(e.content||'').length;
+      if(used+len>budget) continue;
+      used+=len;
+    }
+    (e.position===1?after:before).push(e.content);
+  }
+  return {before,after,count:before.length+after.length};
+}
+
+/* 组装 OpenAI 兼容 messages */
+function assemblePrompt(card,lore,history,userText,opt){
+  const U=opt.user||'搭档',C=card.name||'教练';
+  const M=s=>macro(s,U,C);
+  const recent=history.slice(-(opt.scanDepth||3)).map(m=>m.content).concat([userText]);
+  const L=scanLore(lore,recent,opt.loreBudget||9000);
+  let sys='';
+  if(L.before.length) sys+='《世界设定》\n'+L.before.map(M).join('\n\n')+'\n\n';
+  sys+='《角色设定》\n'+M(card.description||'');
+  if(card.personality) sys+='\n性格：'+M(card.personality);
+  if(card.scenario) sys+='\n场景：'+M(card.scenario);
+  if(card.system_prompt) sys+='\n\n'+M(card.system_prompt);
+  if(L.after.length) sys+='\n\n《当前档案》\n'+L.after.map(M).join('\n\n');
+  if(card.mes_example) sys+='\n\n《对话示例》（学习其格式，尤其是存档块格式）\n'+M(card.mes_example).replace(/<START>/g,'——示例——');
+  const msgs=[{role:'system',content:sys}];
+  // 历史按预算从尾部裁剪
+  let used=0;const keep=[];
+  for(let i=history.length-1;i>=0;i--){
+    const c=history[i].content||'';
+    if(used+c.length>(opt.ctxBudget||24000)) break;
+    used+=c.length;keep.unshift({role:history[i].role,content:c});
+  }
+  msgs.push(...keep,{role:'user',content:userText});
+  if(card.post_history_instructions) msgs.push({role:'system',content:M(card.post_history_instructions)});
+  return {messages:msgs,loreCount:L.count};
+}
+
+/* 从 AI 回复中提取存档块 */
+function extractSaves(text){
+  const grab=tag=>{
+    const re=new RegExp('```[^\\n]*\\n(【'+tag+'[\\s\\S]*?)```');
+    const m=String(text||'').match(re);
+    return m?m[1].trim():null;
+  };
+  return {train:grab('训练存档'),story:grab('剧情存档')};
+}
+
+/* 解析训练存档为结构化记录 */
+function parseRecord(raw){
+  raw=String(raw||'');
+  const g=re=>{const m=raw.match(re);return m?m[1]:null};
+  const num=v=>v==null||v==='--'?null:parseFloat(v);
+  const attrs={};
+  for(const k of ['STR','END','CON','AGI','INT']){
+    attrs[k]=num(g(new RegExp(k+'\\s*[:：]?\\s*([\\d.]+|--)')));
+  }
+  return {
+    date:g(/【训练存档\s*[·•.\-]?\s*([\d]{4}-[\d]{1,2}-[\d]{1,2})/)||new Date().toISOString().slice(0,10),
+    lv:num(g(/Lv\.?\s*([\d]+)/)),
+    title:g(/Lv\.?\s*[\d]+\s+([^\s|｜]+)/),
+    exp:num(g(/EXP\s*([\d.]+)\s*\//)),
+    expMax:num(g(/EXP\s*[\d.]+\s*\/\s*([\d.]+)/)),
+    attrs,
+    session:g(/本次训练[:：]\s*([^\n]+)/),
+    raw
+  };
+}
+
+/* ---- 图表纯函数 ---- */
+function estVolume(rec){
+  const s=String(rec.session||rec.raw||'');
+  let m=s.match(/总容量\s*[≈约=:：]?\s*([\d.]+)\s*(t|吨|kg|公斤)/i);
+  if(m){let v=parseFloat(m[1]);if(/t|吨/i.test(m[2]))v*=1000;return Math.round(v)}
+  let vol=0,found=false,g;const re2=/(\d+(?:\.\d+)?)\s*[×x*]\s*([\d]+(?:\s*\/\s*\d+)*)/gi;
+  while((g=re2.exec(s))){
+    const w=parseFloat(g[1]);
+    const reps=g[2].split(/[\/、,，\s]+/).map(parseFloat).filter(n=>!isNaN(n));
+    if(reps.length){vol+=w*reps.reduce((a,b)=>a+b,0);found=true}
+  }
+  return found?Math.round(vol):null;
+}
+function fmtNum(v){if(v>=1000)return (v/1000).toFixed(v>=10000?0:1)+'k';return v>=100?Math.round(v):(Math.round(v*10)/10)}
+function lineChart(values,labels,opt){
+  opt=opt||{};
+  const W=opt.w||320,H=opt.h||150,pl=34,pr=8,pt=10,pb=22;
+  const iw=W-pl-pr,ih=H-pt-pb;
+  const pts=values.map((v,i)=>({v,i,ok:v!=null}));
+  const valid=pts.filter(p=>p.ok);
+  if(valid.length===0)return {empty:true};
+  let mn=Math.min(...valid.map(p=>p.v)),mx=Math.max(...valid.map(p=>p.v));
+  if(mn===mx){mn=mn*0.9;mx=mx*1.1||1}
+  const pad=(mx-mn)*0.12;mn=Math.max(0,mn-pad);mx=mx+pad;
+  const n=values.length;
+  const X=i=>pl+(n<=1?iw/2:iw*i/(n-1));
+  const Y=v=>pt+ih-ih*(v-mn)/(mx-mn);
+  let d='',started=false,dots=[];
+  pts.forEach(p=>{if(!p.ok){started=false;return}const x=X(p.i),y=Y(p.v);d+=(started?' L':'M')+x.toFixed(1)+' '+y.toFixed(1);started=true;dots.push({x:+x.toFixed(1),y:+y.toFixed(1),v:p.v,i:p.i})});
+  let area='';
+  if(dots.length>1){area='M'+dots[0].x+' '+(pt+ih)+' L'+dots.map(o=>o.x+' '+o.y).join(' L')+' L'+dots[dots.length-1].x+' '+(pt+ih)+' Z'}
+  const ylabels=[0,0.5,1].map(tt=>{const v=mn+(mx-mn)*(1-tt);return {y:+(pt+ih*tt).toFixed(1),txt:fmtNum(v)}});
+  const step=Math.ceil(n/5);
+  const xlabels=labels.map((tt,i)=>({x:+X(i).toFixed(1),txt:tt,show:i%step===0||i===n-1}));
+  return {path:d,area,dots,ylabels,xlabels,W,H,pt,ih,pl,pr};
+}
+function radarPoints(attrs,opt){
+  opt=opt||{};
+  const keys=['STR','END','CON','AGI','INT'];
+  const vals=keys.map(k=>attrs&&attrs[k]!=null?attrs[k]:0);
+  const max=Math.max(10,...vals)*1.05;
+  const cx=opt.cx||90,cy=opt.cy||90,R=opt.r||70;
+  const ang=i=>(-90+i*72)*Math.PI/180;
+  const pt=(i,r)=>({x:+(cx+r*Math.cos(ang(i))).toFixed(1),y:+(cy+r*Math.sin(ang(i))).toFixed(1)});
+  const outer=keys.map((k,i)=>pt(i,R));
+  const data=vals.map((v,i)=>pt(i,R*v/max));
+  const labels=keys.map((k,i)=>{const p=pt(i,R+14);return {x:p.x,y:p.y,k,v:vals[i]}});
+  const rings=[0.25,0.5,0.75,1].map(f=>keys.map((k,i)=>pt(i,R*f)));
+  return {outer,data,labels,rings,cx,cy,R,keys,vals,max};
+}
+function polyPath(pts){return pts.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ')+' Z'}
+
+/* ---- 进阶判断纯函数 ---- */
+function assessProgression(records,stage){
+  const r={ready:false,next:null,weeks:0,sessions:0,growth:0,reasons:[]};
+  if(stage==='three')return r;
+  r.next=stage==='one'?'two':'three';
+  const recs=(records||[]).filter(x=>x&&x.date);
+  r.sessions=recs.length;
+  if(recs.length<2){r.reasons.push('训练记录太少');return r}
+  const d0=new Date(recs[0].date),d1=new Date(recs[recs.length-1].date);
+  const days=Math.max(0,(d1-d0)/86400000);
+  r.weeks=+(days/7).toFixed(1);
+  const strSeries=recs.map(x=>x.attrs&&x.attrs.STR).filter(v=>v!=null);
+  let base=null,last=null,metric='';
+  if(strSeries.length>=2){base=strSeries[0];last=strSeries[strSeries.length-1];metric='STR'}
+  else{const vols=recs.map(estVolume).filter(v=>v!=null);if(vols.length>=2){base=vols[0];last=vols[vols.length-1];metric='volume'}}
+  if(base!=null&&last!=null&&base>0)r.growth=+(((last-base)/base)*100).toFixed(1);
+  const gate=stage==='one'?{weeks:8,sessions:12,growth:8}:{weeks:10,sessions:16,growth:6};
+  const okWeeks=r.weeks>=gate.weeks,okSess=r.sessions>=gate.sessions,okGrow=r.growth>=gate.growth;
+  if(!okWeeks)r.reasons.push(`坚持时长不足（${r.weeks}/${gate.weeks}周）`);
+  if(!okSess)r.reasons.push(`训练次数不足（${r.sessions}/${gate.sessions}次）`);
+  if(!okGrow)r.reasons.push(`力量增长不足（${r.growth}%/${gate.growth}%）`);
+  r.ready=okWeeks&&okSess&&okGrow;r.gate=gate;r.metric=metric;
+  return r;
+}
+function shouldPromptProgression(assessment,promptState,stage){
+  if(!assessment.ready)return false;
+  const ps=promptState||{};
+  if(ps.dismissedStage===stage)return false;
+  if(ps.snoozeUntilSessions&&assessment.sessions<ps.snoozeUntilSessions)return false;
+  return true;
+}
+//</core>
+
+/* ====================== 状态与持久化 ====================== */
+const LS_KEY='fcrpg_v1';
+const loreFromST=book=>Object.values(book.entries||{}).map(e=>({
+  uid:e.uid??0,comment:e.comment||'',key:e.key||[],content:e.content||'',
+  constant:!!e.constant,order:e.order??100,position:e.position===1?1:0,disable:!!e.disable
+})).sort((a,b)=>a.uid-b.uid);
+
+function freshState(){
+  return {
+    settings:{baseUrl:'https://api.deepseek.com',apiKey:'',model:'deepseek-chat',temperature:0.8,maxTokens:3000,stream:true,ctxBudget:24000,loreBudget:9000,scanDepth:3,user:'搭档'},
+    card:Object.assign({},DEFAULT_CARD.data),
+    lore:loreFromST(DEFAULT_LORE),
+    chats:[],activeChat:null,records:[],
+    stage:'one',                              // 当前体系 one|two|three
+    progress:{dismissedStage:null,snoozeUntilSessions:0,lastNudgedSessions:0}  // 进阶提示状态
+  };
+}
+let S;
+try{S=Object.assign(freshState(),JSON.parse(localStorage.getItem(LS_KEY)||'null')||{})}catch(e){S=freshState()}
+let saveTimer=null;
+function persist(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{
+  try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast('⚠️ 本地存储已满，请导出并清理旧对话')}
+},250)}
+
+/* ====================== 小工具 ====================== */
+const $=s=>document.querySelector(s);
+function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2400)}
+function modal(html){$('#modal-box').innerHTML=html;$('#modal').classList.add('show')}
+function closeModal(){$('#modal').classList.remove('show')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function pickFile(accept,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>cb(r.result,f.name);r.readAsText(f)};i.click()}
+
+/* ====================== 对话管理 ====================== */
+function greetingSwipes(){
+  const g=[S.card.first_mes,...(S.card.alternate_greetings||[])].filter(Boolean);
+  return g.length?g:['你好，我是你的教练。先告诉我你的基础信息，我们建档开练。'];
+}
+function newChat(){
+  const sw=greetingSwipes();
+  const c={id:Date.now().toString(36),name:'',created:Date.now(),
+    messages:[{role:'assistant',content:sw[0],swipes:sw,si:0,greeting:true}]};
+  S.chats.unshift(c);S.activeChat=c.id;persist();renderChat();renderChatList();drawer(false);
+}
+function curChat(){let c=S.chats.find(x=>x.id===S.activeChat);if(!c){if(!S.chats.length){newChat()}c=S.chats[0];S.activeChat=c.id}return c}
+function drawer(show){$('#drawer').classList.toggle('show',show);$('#scrim').classList.toggle('show',show)}
+$('#btn-drawer').onclick=()=>{renderChatList();drawer(true)};
+$('#scrim').onclick=()=>drawer(false);
+$('#btn-newchat').onclick=newChat;$('#btn-newchat2').onclick=newChat;
+function renderChatList(){
+  const el=$('#chatlist');el.innerHTML='';
+  S.chats.forEach(c=>{
+    const row=document.createElement('div');row.className='chatrow'+(c.id===S.activeChat?' cur':'');
+    const firstUser=c.messages.find(m=>m.role==='user');
+    row.innerHTML='<div style="flex:1;min-width:0"><div class="t">'+esc(c.name||(firstUser?firstUser.content.slice(0,22):'新的冒险'))+'</div>'+
+      '<div class="d">'+new Date(c.created).toLocaleDateString('zh-CN')+' · '+c.messages.length+'条</div></div>'+
+      '<button class="iconbtn" data-del aria-label="删除">🗑</button>';
+    row.onclick=e=>{
+      if(e.target.dataset.del!==undefined&&e.target.hasAttribute('data-del')){
+        if(confirm('删除这段冒险记录？')){S.chats=S.chats.filter(x=>x.id!==c.id);if(S.activeChat===c.id)S.activeChat=S.chats[0]?.id||null;persist();renderChatList();renderChat()}
+        return;
+      }
+      S.activeChat=c.id;persist();renderChat();renderChatList();drawer(false);
+    };
+    el.appendChild(row);
+  });
+  if(!S.chats.length)el.innerHTML='<div class="empty">还没有冒险记录</div>';
+}
+
+/* ====================== 聊天渲染 ====================== */
+let genCtl=null; // AbortController
+function renderChat(){
+  const c=curChat();const box=$('#msgs');box.innerHTML='';
+  c.messages.forEach((m,idx)=>box.appendChild(renderMsg(m,idx,c)));
+  box.scrollTop=box.scrollHeight;
+  updateHUD();
+}
+function renderMsg(m,idx,c){
+  const wrap=document.createElement('div');wrap.className='msg '+m.role;
+  const who=m.role==='user'?(S.settings.user||'搭档'):(S.card.name||'教练');
+  let inner='<div class="who">'+esc(who)+'</div><div class="bubble">';
+  if(m.reasoning)inner+='<details class="think"><summary>🜂 思考过程</summary><div class="inner">'+esc(m.reasoning)+'</div></details>';
+  inner+='<div class="mdc">'+(m.streaming?'<span class="caret"></span>':mdRender(m.content))+'</div></div>';
+  // 工具条
+  const isLast=idx===c.messages.length-1;
+  let tools='<div class="tools'+(isLast?' pin':'')+'">';
+  if(m.swipes&&m.swipes.length>1)tools+='<button data-a="prev">‹</button><span class="swipe-ct">'+(m.si+1)+'/'+m.swipes.length+'</span><button data-a="next">›</button>';
+  if(m.role==='assistant'&&isLast&&!m.greeting&&!m.streaming)tools+='<button data-a="regen">↻ 重roll</button>';
+  if(!m.streaming)tools+='<button data-a="edit">✎</button><button data-a="copy">⧉</button><button data-a="del">🗑</button>';
+  tools+='</div>';
+  wrap.innerHTML=inner+tools;
+  wrap.querySelector('.tools').onclick=e=>{
+    const a=e.target.dataset.a;if(!a)return;
+    if(a==='copy'){navigator.clipboard?.writeText(m.content);toast('已复制')}
+    if(a==='del'){c.messages.splice(idx,1);persist();renderChat()}
+    if(a==='edit'){editMsg(m)}
+    if(a==='prev'||a==='next'){
+      m.si=(m.si+(a==='next'?1:-1)+m.swipes.length)%m.swipes.length;
+      m.content=m.swipes[m.si];persist();renderChat();
+    }
+    if(a==='regen'){regen()}
+  };
+  return wrap;
+}
+function editMsg(m){
+  modal('<h3>编辑消息</h3><textarea id="em" rows="8">'+esc(m.content)+'</textarea>'+
+    '<div style="margin-top:10px;text-align:right"><button class="btn" onclick="closeModal()">取消</button><button class="btn gold" id="em-ok">保存</button></div>');
+  $('#em-ok').onclick=()=>{
+    m.content=$('#em').value;
+    if(m.swipes)m.swipes[m.si]=m.content;
+    persist();closeModal();renderChat();
+  };
+}
+
+/* ====================== 发送与流式 ====================== */
+const ta=$('#input');
+ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,130)+'px'});
+$('#sendbtn').onclick=()=>{ if(genCtl){genCtl.abort();return} send() };
+
+async function send(){
+  const text=ta.value.trim();if(!text)return;
+  if(!S.settings.apiKey){toast('先去「设置」填入 API Key');switchView('settings');return}
+  detectStageSwitch(text);
+  const c=curChat();
+  c.messages.push({role:'user',content:text});
+  ta.value='';ta.style.height='auto';
+  const am={role:'assistant',content:'',reasoning:'',streaming:true};
+  c.messages.push(am);persist();renderChat();
+  await generate(c,am,c.messages.slice(0,-1));
+}
+async function regen(){
+  const c=curChat();const last=c.messages[c.messages.length-1];
+  if(!last||last.role!=='assistant'||last.greeting)return;
+  const am={role:'assistant',content:'',reasoning:'',streaming:true,swipes:last.swipes||[last.content],si:0};
+  c.messages[c.messages.length-1]=am;renderChat();
+  await generate(c,am,c.messages.slice(0,-1),last);
+}
+async function generate(c,am,history,prevMsg){
+  const st=S.settings;
+  const userMsg=history[history.length-1];           // 最后一条必为 user
+  const hist=history.slice(0,-1).filter(m=>!m.streaming).map(m=>({role:m.role,content:m.content}));
+  const {messages}=assemblePrompt(S.card,S.lore,hist,userMsg.content,
+    {user:st.user,scanDepth:st.scanDepth,loreBudget:st.loreBudget,ctxBudget:st.ctxBudget});
+  // 进阶提醒：够格 + 本阶段未关闭 + 本轮未提过 → 让教练在这条回复里自然带一句
+  const asmt=assessProgression(S.records,S.stage);
+  if(shouldPromptProgression(asmt,S.progress,S.stage) && S.progress.lastNudgedSessions!==S.records.length){
+    const nx=asmt.next==='two'?'两分化':'三分化（凯圣王×谭指导）';
+    messages.push({role:'system',content:`[进阶提示：${st.user}当前用${stageName(S.stage)}，已坚持${asmt.weeks}周/${asmt.sessions}次，力量增长${asmt.growth}%，按进阶路线已够格升级到${nx}。请在本次回复的训练内容讲完后，自然、简短地提一句"你已经练得不错、可以考虑进阶了"，并说明可以让你详细介绍下一阶段——但不要强迫，由${st.user}决定。只提这一次，别每条都说。]`});
+    S.progress.lastNudgedSessions=S.records.length;
+  }
+  const body={model:st.model,messages,temperature:+st.temperature,max_tokens:+st.maxTokens,stream:!!st.stream};
+  const btn=$('#sendbtn');btn.textContent='停止';btn.classList.add('stop');
+  genCtl=new AbortController();
+  const bub=()=>$('#msgs').lastElementChild?.querySelector('.mdc');
+  try{
+    const res=await fetch(normalizeBase(st.baseUrl)+'/chat/completions',{
+      method:'POST',signal:genCtl.signal,
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+st.apiKey},
+      body:JSON.stringify(body)
+    });
+    if(!res.ok){
+      let detail='';try{detail=(await res.text()).slice(0,300)}catch(e){}
+      throw new Error('HTTP '+res.status+' — '+detail);
+    }
+    if(body.stream&&res.body){
+      const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+      let lastDraw=0;
+      while(true){
+        const {done,value}=await rd.read();if(done)break;
+        buf+=dec.decode(value,{stream:true});
+        const lines=buf.split('\n');buf=lines.pop();
+        for(const ln of lines){
+          const s=ln.trim();if(!s.startsWith('data:'))continue;
+          const data=s.slice(5).trim();if(data==='[DONE]')continue;
+          try{
+            const j=JSON.parse(data);const d=j.choices?.[0]?.delta||{};
+            if(d.reasoning_content)am.reasoning+=d.reasoning_content;
+            if(d.content)am.content+=d.content;
+          }catch(e){}
+        }
+        const now=Date.now();
+        if(now-lastDraw>120){lastDraw=now;const el=bub();if(el){el.innerHTML=mdRender(am.content)+'<span class="caret"></span>';$('#msgs').scrollTop=$('#msgs').scrollHeight}}
+      }
+    }else{
+      const j=await res.json();
+      am.content=j.choices?.[0]?.message?.content||'';
+      am.reasoning=j.choices?.[0]?.message?.reasoning_content||'';
+    }
+  }catch(err){
+    if(err.name==='AbortError'){am.content+= am.content?'\n\n*(已停止)*':'*(已停止生成)*'}
+    else{
+      let tip=String(err.message||err);
+      if(/Failed to fetch|NetworkError|Load failed/i.test(tip))tip+='\n\n可能原因：① API 地址写错；② 网络不通；③ 该服务不允许浏览器直连（CORS）——换支持的中转，或等打包 APK 版。';
+      am.content=am.content||'';am.error=true;
+      am.content+='\n\n⚠️ 请求失败：'+tip;
+    }
+  }finally{
+    am.streaming=false;genCtl=null;
+    btn.textContent='出发';btn.classList.remove('stop');
+    if(prevMsg&&!am.error){ // 重roll：并入 swipes
+      am.swipes=[...(prevMsg.swipes||[prevMsg.content]),am.content];am.si=am.swipes.length-1;
+    }
+    if(!am.error)applySaves(am.content);
+    persist();renderChat();
+  }
+}
+
+/* ====================== 自动存档（核心增强点） ====================== */
+function applySaves(text){
+  const {train,story}=extractSaves(text);
+  let did=[];
+  if(train){
+    const e=S.lore.find(x=>x.comment.includes('玩家训练存档'));
+    if(e)e.content='【玩家训练存档】（最新事实状态，AI的所有训练建议必须以此为准）\n\n'+train;
+    const r=parseRecord(train);
+    if(!S.records.length||S.records[S.records.length-1].raw!==train)S.records.push(r);
+    did.push('训练存档');
+  }
+  if(story){
+    const e=S.lore.find(x=>x.comment.includes('剧情存档'));
+    if(e){
+      // 保留条目里的“卷结构大纲/伏笔库”静态部分，只替换“当前状态”
+      const idx=e.content.indexOf('— 卷结构大纲 —');
+      const tail=idx>-1?'\n\n'+e.content.slice(idx):'';
+      e.content='【剧情存档】（当前剧情进度）\n\n— 当前状态 —\n'+story.replace(/^【剧情存档[^\n]*\n?/,'')+tail;
+    }
+    did.push('剧情存档');
+  }
+  if(did.length){persist();updateHUD();toast('💾 已自动写入：'+did.join(' + '))}
+}
+
+/* 体系切换检测：根据用户最近消息里的明确指令更新 S.stage（并重置该阶段的提示状态） */
+function detectStageSwitch(userText){
+  const t=String(userText||'');
+  let target=null;
+  if(/切.*三分化|用.*三分化|换.*三分化|开始三分化|进入三分化/.test(t))target='three';
+  else if(/切.*两分化|切.*二分化|用.*两分化|换.*两分化|开始两分化|进入两分化|上肢日|下肢日/.test(t))target='two';
+  else if(/切.*一分化|回.*一分化|用.*一分化|换.*一分化/.test(t))target='one';
+  if(target&&target!==S.stage){
+    S.stage=target;
+    // 切换后清掉旧的提示冷却/关闭，让新阶段重新独立判断
+    S.progress={dismissedStage:null,snoozeUntilSessions:0,lastNudgedSessions:0};
+    persist();
+    toast('已切换到「'+stageName(target)+'」');
+    return true;
+  }
+  return false;
+}
+function latestRec(){return S.records[S.records.length-1]||null}
+function updateHUD(){
+  const r=latestRec();const hud=$('#hud');
+  // 档案 tab 进阶提示红点
+  const asmt=assessProgression(S.records,S.stage);
+  const showDot=shouldPromptProgression(asmt,S.progress,S.stage);
+  const profBtn=document.querySelector("nav button[data-v='profile']");
+  if(profBtn){
+    let dot=profBtn.querySelector('.navdot');
+    if(showDot&&!dot){dot=document.createElement('span');dot.className='navdot';profBtn.appendChild(dot)}
+    else if(!showDot&&dot){dot.remove()}
+  }
+  if(!r){hud.classList.remove('show');return}
+  hud.classList.add('show');
+  $('#hud-lv').textContent='Lv.'+(r.lv??'?')+(r.title?' '+r.title:'');
+  const pct=r.exp!=null&&r.expMax?Math.min(100,r.exp/r.expMax*100):0;
+  $('#hud-bar').style.width=pct+'%';
+  $('#hud-exp').textContent='EXP '+(r.exp??'--')+'/'+(r.expMax??'--');
+}
+
+/* ====================== 档案视图 ====================== */
+let chartMetric='exp'; // exp | volume | str | radar
+function svgLine(metricKey){
+  const recs=S.records;
+  const map={exp:r=>r.exp,volume:r=>estVolume(r),str:r=>r.attrs.STR,con:r=>r.attrs.CON,end:r=>r.attrs.END};
+  const f=map[metricKey]||map.exp;
+  const values=recs.map(f),labels=recs.map(r=>String(r.date||'').slice(5)); // MM-DD
+  const lc=lineChart(values,labels,{w:320,h:148});
+  if(lc.empty)return '<div class="empty" style="padding:30px 10px">这项指标还没有可用数据<br><span style="font-size:11px">多记录几次训练就会出现趋势</span></div>';
+  const grid=lc.ylabels.map(g=>'<line class="chart-grid" x1="'+lc.pl+'" y1="'+g.y+'" x2="'+(lc.W-lc.pr)+'" y2="'+g.y+'"/><text class="chart-lbl y" x="'+(lc.pl-4)+'" y="'+(g.y+3)+'">'+g.txt+'</text>').join('');
+  const xl=lc.xlabels.filter(x=>x.show).map((x,idx,arr)=>{
+    // 首尾标签靠边对齐，避免被裁剪
+    let anchor='middle';
+    if(x.x<=lc.pl+2)anchor='start';
+    else if(x.x>=lc.W-lc.pr-2)anchor='end';
+    return '<text class="chart-lbl x" x="'+x.x+'" y="'+(lc.pt+lc.ih+14)+'" text-anchor="'+anchor+'">'+esc(x.txt)+'</text>';
+  }).join('');
+  const dots=lc.dots.map(d=>'<circle class="chart-dot" cx="'+d.x+'" cy="'+d.y+'" r="2.6"><title>'+fmtNum(d.v)+'</title></circle>').join('');
+  return '<svg viewBox="0 0 '+lc.W+' '+lc.H+'" preserveAspectRatio="xMidYMid meet">'+
+    '<defs><linearGradient id="gfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a93e" stop-opacity="0.35"/><stop offset="1" stop-color="#e0a93e" stop-opacity="0"/></linearGradient></defs>'+
+    grid+(lc.area?'<path class="chart-area" d="'+lc.area+'"/>':'')+'<path class="chart-line" d="'+lc.path+'"/>'+dots+xl+'</svg>';
+}
+function svgRadar(){
+  const r=latestRec();const rd=radarPoints(r.attrs,{cx:90,cy:96,r:62});
+  let grid=rd.rings.map(ring=>'<path class="radar-grid" d="'+polyPath(ring)+'"/>').join('');
+  let spokes=rd.outer.map(o=>'<line class="radar-spoke" x1="'+rd.cx+'" y1="'+rd.cy+'" x2="'+o.x+'" y2="'+o.y+'"/>').join('');
+  let area='<path class="radar-area" d="'+polyPath(rd.data)+'"/>';
+  let dots=rd.data.map(p=>'<circle class="radar-dot" cx="'+p.x+'" cy="'+p.y+'" r="2.4"/>').join('');
+  let labs=rd.labels.map(l=>{
+    const anchor=Math.abs(l.x-rd.cx)<3?'middle':(l.x>rd.cx?'start':'end');
+    return '<text class="radar-k" x="'+l.x+'" y="'+(l.y-2)+'" text-anchor="'+anchor+'">'+l.k+'</text>'+
+           '<text class="radar-v" x="'+l.x+'" y="'+(l.y+9)+'" text-anchor="'+anchor+'">'+l.v+'</text>';
+  }).join('');
+  return '<svg viewBox="-16 0 212 184" preserveAspectRatio="xMidYMid meet">'+grid+spokes+area+dots+labs+'</svg>';
+}
+function chartBody(){
+  if(chartMetric==='radar')return '<div class="chartwrap">'+svgRadar()+'</div><div class="chart-cap">当前五维属性</div>';
+  const titles={exp:'经验值增长',volume:'训练容量(kg)',str:'力量 STR 成长'};
+  return '<div class="chartwrap">'+svgLine(chartMetric)+'</div><div class="chart-cap">'+titles[chartMetric]+' · 按训练次序</div>';
+}
+function stageName(s){return s==='one'?'一分化·全身':s==='two'?'两分化·过渡':'三分化·凯圣王×谭指导'}
+function progressCardHTML(){
+  const asmt=assessProgression(S.records,S.stage);
+  if(!shouldPromptProgression(asmt,S.progress,S.stage))return '';
+  const nextName=stageName(asmt.next);
+  const metricTxt=asmt.metric==='STR'?'力量':'训练容量';
+  return '<div class="levelup" id="levelup-card">'+
+    '<div class="lu-top"><span class="lu-ic">🎖️</span><span class="lu-ttl">可以考虑进阶到「'+nextName+'」了</span></div>'+
+    '<div class="lu-body">你已经稳定坚持了一段时间，'+metricTxt+'也在持续增长——这说明动作已经熟练、渐进超负荷在生效。按你的进阶路线，现在适合升级到下一阶段了。'+
+    '<div class="lu-stats">'+
+      '<span class="lu-chip">坚持 '+asmt.weeks+' 周</span>'+
+      '<span class="lu-chip">'+asmt.sessions+' 次训练</span>'+
+      '<span class="lu-chip">'+metricTxt+' ↑'+asmt.growth+'%</span>'+
+    '</div>'+
+    '<div class="lu-btns">'+
+      '<button class="primary" data-lu="learn">了解'+(asmt.next==='two'?'两分化':'三分化')+'</button>'+
+      '<button class="ghost" data-lu="snooze">我再练练</button>'+
+      '<button class="ghost" data-lu="dismiss">不再提醒</button>'+
+    '</div></div></div>';
+}
+function bindProgressCard(v){
+  const card=v.querySelector('#levelup-card');if(!card)return;
+  const asmt=assessProgression(S.records,S.stage);
+  card.querySelectorAll('[data-lu]').forEach(btn=>btn.onclick=()=>{
+    const act=btn.dataset.lu;
+    if(act==='snooze'){
+      S.progress.snoozeUntilSessions=S.records.length+6;  // 再练约6次后才再提
+      persist();renderProfile();toast('好，先继续练。攒够几次我再提醒你');
+    }else if(act==='dismiss'){
+      S.progress.dismissedStage=S.stage;persist();renderProfile();toast('已关闭本阶段的进阶提醒');
+    }else if(act==='learn'){
+      // 跳到聊天，自动发一条让教练详细讲解下一阶段
+      const q=asmt.next==='two'
+        ?'我已经练了'+asmt.weeks+'周、力量也涨了，想了解一下两分化怎么练，以及我现在适不适合切换？'
+        :'我两分化也练了一段时间了，想了解三分化（凯圣王×谭指导）怎么练，以及怎么从两分化过渡过去？';
+      switchView('chat');
+      setTimeout(()=>{const ta=$('#input');ta.value=q;send()},120);
+    }
+  });
+}
+function renderProfile(){
+  const v=$('#view-profile');const r=latestRec();
+  if(!r){v.innerHTML='<div class="card"><h2>冒险者档案</h2><div class="empty">还没有存档。<br>完成第一次训练并让教练"总结"，档案会自动出现在这里。</div></div>';return}
+  const pct=r.exp!=null&&r.expMax?Math.min(100,r.exp/r.expMax*100):0;
+  // 与上一条记录的属性差值
+  const prev=S.records.length>1?S.records[S.records.length-2]:null;
+  const delta=k=>{if(!prev||prev.attrs[k]==null||r.attrs[k]==null)return '';const d=+(r.attrs[k]-prev.attrs[k]).toFixed(1);if(!d)return '';return '<span class="delta '+(d>0?'up':'down')+'">'+(d>0?'▲':'▼')+Math.abs(d)+'</span>'};
+  let recs=S.records.slice().reverse().map((x,i)=>'<div class="rec"><div class="d">'+esc(x.date)+' · Lv.'+(x.lv??'?')+(x.title?' '+esc(x.title):'')+'</div><div class="s">'+esc((x.session||x.raw.split('\n')[0]||'').slice(0,64))+'</div><pre>'+esc(x.raw)+'</pre></div>').join('');
+  const tab=(k,label)=>'<button data-m="'+k+'"'+(chartMetric===k?' class="on"':'')+'>'+label+'</button>';
+  v.innerHTML=
+    progressCardHTML()+
+    '<div class="card"><h2>'+esc(S.settings.user||'冒险者')+' · Lv.'+(r.lv??'?')+(r.title?' '+esc(r.title):'')+'</h2>'+
+    '<div class="hint" style="margin:-4px 0 8px;font-size:11.5px">当前体系：'+stageName(S.stage)+'</div>'+
+    '<div class="bigbar"><i style="width:'+pct+'%"></i></div><div class="hint" style="font-family:var(--mono)">EXP '+(r.exp??'--')+' / '+(r.expMax??'--')+'</div>'+
+    '<div class="statgrid">'+['STR','END','CON','AGI','INT'].map(k=>'<div class="stat"><b>'+(r.attrs[k]??'--')+'</b><span>'+k+' '+delta(k)+'</span></div>').join('')+'</div></div>'+
+    '<div class="card"><h2>成长趋势</h2>'+
+      '<div class="chart-tabs">'+tab('radar','五维')+tab('exp','经验')+tab('volume','容量')+tab('str','力量')+'</div>'+
+      '<div id="chartbody">'+chartBody()+'</div>'+
+      (S.records.length<2&&chartMetric!=='radar'?'<div class="hint" style="text-align:center;margin-top:6px">⓵ 目前只有 '+S.records.length+' 条记录，趋势图需要至少 2 次训练</div>':'')+
+    '</div>'+
+    '<div class="card"><h2>训练历史（'+S.records.length+'）</h2>'+recs+'</div>';
+  bindProgressCard(v);
+  v.querySelectorAll('.chart-tabs button').forEach(b=>b.onclick=()=>{chartMetric=b.dataset.m;document.querySelectorAll('.chart-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.m===chartMetric));$('#chartbody').innerHTML=chartBody()});
+  v.querySelectorAll('.rec').forEach(el=>el.onclick=()=>el.classList.toggle('open'));
+}
+
+/* ====================== 世界书视图 ====================== */
+function renderLore(){
+  const v=$('#view-lore');
+  v.innerHTML='<div class="hint" style="margin-bottom:10px">关键词条目仅在对话命中时注入，📌常驻条目每次都注入。教练输出的存档会自动写入前两条。</div>'+
+    '<div style="margin-bottom:10px"><button class="btn" id="lr-add">＋ 新建条目</button><button class="btn" id="lr-imp">导入世界书</button><button class="btn" id="lr-exp">导出世界书</button></div>'+
+    '<div id="lr-list"></div>';
+  const list=$('#lr-list');
+  S.lore.forEach((e,i)=>{
+    const d=document.createElement('div');d.className='lore'+(e.disable?' off':'');
+    d.innerHTML='<div class="head"><span class="sw'+(e.disable?'':' on')+'" role="switch" aria-checked="'+!e.disable+'"></span>'+
+      '<span class="nm">'+esc(e.comment||'(未命名)')+'</span>'+
+      (e.constant?'<span class="tag">常驻</span>':'<span class="tag k">关键词×'+(e.key||[]).length+'</span>')+
+      '<button class="iconbtn">▾</button></div>'+
+      '<div class="body"><div class="frow"><label>条目名</label><input data-f="comment" value="'+esc(e.comment)+'"></div>'+
+      '<div class="frow"><label>关键词（逗号分隔；常驻条目可留空）</label><input data-f="key" value="'+esc((e.key||[]).join(','))+'"></div>'+
+      '<div class="split"><div class="frow"><label>常驻</label><select data-f="constant"><option value="0"'+(e.constant?'':' selected')+'>否</option><option value="1"'+(e.constant?' selected':'')+'>是</option></select></div>'+
+      '<div class="frow"><label>优先级</label><input data-f="order" type="number" value="'+(e.order||100)+'"></div>'+
+      '<div class="frow"><label>注入位置</label><select data-f="position"><option value="0"'+(e.position!==1?' selected':'')+'>角色前</option><option value="1"'+(e.position===1?' selected':'')+'>角色后</option></select></div></div>'+
+      '<div class="frow"><label>内容</label><textarea data-f="content" rows="8">'+esc(e.content)+'</textarea></div>'+
+      '<button class="btn danger" data-f="del">删除条目</button></div>';
+    d.querySelector('.sw').onclick=ev=>{ev.stopPropagation();e.disable=!e.disable;persist();renderLore()};
+    d.querySelector('.head').onclick=()=>d.classList.toggle('open');
+    d.querySelector('.body').onclick=ev=>ev.stopPropagation();
+    d.querySelectorAll('[data-f]').forEach(inp=>{
+      if(inp.dataset.f==='del'){inp.onclick=()=>{if(confirm('删除「'+e.comment+'」？')){S.lore.splice(i,1);persist();renderLore()}};return}
+      inp.onchange=()=>{
+        const f=inp.dataset.f,val=inp.value;
+        if(f==='key')e.key=val.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+        else if(f==='constant')e.constant=val==='1';
+        else if(f==='order')e.order=+val||0;
+        else if(f==='position')e.position=+val;
+        else e[f]=val;
+        persist();
+      };
+    });
+    list.appendChild(d);
+  });
+  $('#lr-add').onclick=()=>{S.lore.push({uid:Date.now(),comment:'新条目',key:[],content:'',constant:false,order:100,position:0,disable:false});persist();renderLore()};
+  $('#lr-exp').onclick=()=>{
+    const entries={};S.lore.forEach((e,i)=>entries[i]={uid:i,key:e.key,keysecondary:[],comment:e.comment,content:e.content,constant:e.constant,selective:true,order:e.order,position:e.position,disable:e.disable,probability:100,useProbability:true,depth:4,matchWholeWords:false,caseSensitive:false});
+    download('世界书-导出.json',JSON.stringify({entries},null,2));
+  };
+  $('#lr-imp').onclick=()=>pickFile('.json',(txt)=>{try{
+    const j=JSON.parse(txt);
+    if(!j.entries)throw 0;
+    S.lore=loreFromST(j);persist();renderLore();toast('世界书已导入（'+S.lore.length+'条）');
+  }catch(e){toast('⚠️ 不是有效的酒馆世界书 JSON')}});
+}
+
+/* ====================== 设置视图 ====================== */
+function renderSettings(){
+  const st=S.settings;const v=$('#view-settings');
+  v.innerHTML=
+  '<div class="card"><h2>API 连接</h2>'+
+    '<div class="frow"><label>API 地址（Base URL）</label><input id="s-base" value="'+esc(st.baseUrl)+'" placeholder="https://api.deepseek.com 或中转站地址"></div>'+
+    '<div class="frow"><label>API Key</label><input id="s-key" type="password" value="'+esc(st.apiKey)+'" placeholder="sk-..."></div>'+
+    '<div class="frow"><label>模型</label><input id="s-model" list="mlist" value="'+esc(st.model)+'"><datalist id="mlist"></datalist></div>'+
+    '<div class="split"><div class="frow"><label>温度 <span id="s-tv">'+st.temperature+'</span></label><input id="s-temp" type="range" min="0" max="1.5" step="0.05" value="'+st.temperature+'"></div>'+
+    '<div class="frow"><label>回复上限(tokens)</label><input id="s-max" type="number" value="'+st.maxTokens+'"></div></div>'+
+    '<div class="frow"><label><input id="s-stream" type="checkbox" style="width:auto" '+(st.stream?'checked':'')+'> 流式输出（逐字显示）</label></div>'+
+    '<button class="btn gold" id="s-test">测试连接 / 拉取模型</button><span class="hint" id="s-test-r"></span>'+
+    '<div class="hint" style="margin-top:8px">DeepSeek 官方：地址 api.deepseek.com，模型 deepseek-chat（V3）或 deepseek-reasoner（R1）。Claude/其他中转：填中转地址 + Key，拉取后选模型。</div></div>'+
+  '<div class="card"><h2>个性化</h2>'+
+    '<div class="frow"><label>你的称呼（{{user}}）</label><input id="s-user" value="'+esc(st.user)+'"></div>'+
+    '<div class="frow"><label>当前训练体系</label><select id="s-stage">'+
+      '<option value="one"'+(S.stage==='one'?' selected':'')+'>🌱 一分化·全身（新手默认）</option>'+
+      '<option value="two"'+(S.stage==='two'?' selected':'')+'>🔀 两分化·过渡</option>'+
+      '<option value="three"'+(S.stage==='three'?' selected':'')+'>⚡ 三分化·凯圣王×谭指导</option>'+
+    '</select></div>'+
+    '<div class="hint" style="margin:-4px 0 8px">也可以在聊天里直接对教练说"切两分化/切三分化"。手动切换后，进阶提醒会按新阶段重新判断。</div>'+
+    (S.progress.dismissedStage?'<button class="btn" id="s-reprompt">重新开启进阶提醒</button>':'')+
+    '<div class="split"><div class="frow"><label>世界书预算(字)</label><input id="s-lb" type="number" value="'+st.loreBudget+'"></div>'+
+    '<div class="frow"><label>历史预算(字)</label><input id="s-cb" type="number" value="'+st.ctxBudget+'"></div></div></div>'+
+  '<div class="card"><h2>数据</h2>'+
+    '<button class="btn" id="d-impcard">导入角色卡</button>'+
+    '<button class="btn" id="d-backup">备份全部数据</button>'+
+    '<button class="btn" id="d-restore">恢复备份</button>'+
+    '<div style="margin-top:6px"><button class="btn" id="d-reset">恢复内置角色与世界书</button>'+
+    '<button class="btn danger" id="d-wipe">清空所有数据</button></div>'+
+    '<div class="hint" style="margin-top:8px">当前角色：'+esc(S.card.name)+' · 世界书 '+S.lore.length+' 条 · 对话 '+S.chats.length+' 个 · 训练记录 '+S.records.length+' 条<br>所有数据仅保存在本机浏览器中，换设备/清浏览器数据前请先备份。</div></div>';
+  const bind=(id,key,num)=>{$(id).onchange=e=>{st[key]=num?+e.target.value:e.target.value;persist();syncHeader()}};
+  bind('#s-base','baseUrl');bind('#s-key','apiKey');bind('#s-model','model');bind('#s-max','maxTokens',1);
+  bind('#s-user','user');bind('#s-lb','loreBudget',1);bind('#s-cb','ctxBudget',1);
+  $('#s-stage').onchange=e=>{S.stage=e.target.value;S.progress={dismissedStage:null,snoozeUntilSessions:0,lastNudgedSessions:0};persist();updateHUD();toast('已切换到「'+stageName(S.stage)+'」')};
+  const rep=$('#s-reprompt');if(rep)rep.onclick=()=>{S.progress.dismissedStage=null;S.progress.snoozeUntilSessions=0;persist();updateHUD();renderSettings();toast('进阶提醒已重新开启')};
+  $('#s-temp').oninput=e=>{st.temperature=+e.target.value;$('#s-tv').textContent=e.target.value;persist()};
+  $('#s-stream').onchange=e=>{st.stream=e.target.checked;persist()};
+  $('#s-test').onclick=async()=>{
+    const r=$('#s-test-r');r.textContent=' 连接中…';
+    try{
+      const res=await fetch(normalizeBase($('#s-base').value)+'/models',{headers:{'Authorization':'Bearer '+$('#s-key').value}});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const j=await res.json();const ids=(j.data||[]).map(m=>m.id);
+      $('#mlist').innerHTML=ids.map(x=>'<option value="'+esc(x)+'">').join('');
+      r.textContent=' ✅ 连接成功，'+ids.length+' 个模型可选（点模型框查看）';
+    }catch(e){r.textContent=' ❌ 失败：'+e.message+'（若为 Failed to fetch 多半是地址错误或该服务不允许浏览器直连）'}
+  };
+  $('#d-impcard').onclick=()=>pickFile('.json',txt=>{try{
+    const j=JSON.parse(txt);const d=j.data||j;
+    if(!d.name)throw 0;
+    S.card=Object.assign({},d);persist();syncHeader();toast('角色卡已导入：'+d.name);
+  }catch(e){toast('⚠️ 不是有效的角色卡 JSON')}});
+  $('#d-backup').onclick=()=>download('健身教练RPG-备份-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(S,null,1));
+  $('#d-restore').onclick=()=>pickFile('.json',txt=>{try{
+    const j=JSON.parse(txt);if(!j.settings||!j.card)throw 0;
+    S=Object.assign(freshState(),j);persist();location.reload();
+  }catch(e){toast('⚠️ 备份文件无效')}});
+  $('#d-reset').onclick=()=>{if(confirm('用内置默认覆盖当前角色卡与世界书？（对话与训练记录保留）')){S.card=Object.assign({},DEFAULT_CARD.data);S.lore=loreFromST(DEFAULT_LORE);persist();renderSettings();toast('已恢复内置默认')}};
+  $('#d-wipe').onclick=()=>{if(confirm('⚠️ 将删除全部对话、存档与设置，且无法恢复。确定？')&&confirm('真的确定？建议先备份。')){localStorage.removeItem(LS_KEY);location.reload()}};
+}
+
+/* ====================== 视图切换 / 启动 ====================== */
+function switchView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===name));
+  if(name==='profile')renderProfile();
+  if(name==='lore')renderLore();
+  if(name==='settings')renderSettings();
+  if(name==='chat')renderChat();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchView(b.dataset.v));
+function syncHeader(){
+  $('#hd-name').textContent=S.card.name||'健身教练RPG';
+  $('#hd-sub').textContent=S.settings.apiKey?(S.settings.model+' · '+normalizeBase(S.settings.baseUrl).replace(/^https?:\/\//,'')):'未连接 API — 去「设置」填 Key';
+}
+/* PWA：运行时生成 manifest（单文件方案） */
+(function(){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#201a15"/><g fill="#e0a93e"><rect x="14" y="40" width="10" height="20" rx="3"/><rect x="24" y="34" width="9" height="32" rx="3"/><rect x="67" y="34" width="9" height="32" rx="3"/><rect x="76" y="40" width="10" height="20" rx="3"/><rect x="33" y="46" width="34" height="8" rx="3"/></g><path d="M50 18 l5 9 -5 4 -5-4z" fill="#d96f32"/></svg>';
+  const icon='data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+  const mani={name:'健身教练RPG',short_name:'健身RPG',display:'standalone',background_color:'#171310',theme_color:'#171310',start_url:'.',icons:[{src:icon,sizes:'any',type:'image/svg+xml',purpose:'any'}]};
+  const link=document.createElement('link');link.rel='manifest';
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(mani)],{type:'application/json'}));
+  document.head.appendChild(link);
+})();
+if(!S.chats.length)newChat();else renderChat();
+renderChatList();syncHeader();updateHUD();
+</script>
+</body>
+</html>
